@@ -46,6 +46,12 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const [showRegPw, setShowRegPw] = useState(false);
   const [showRegConfirm, setShowRegConfirm] = useState(false);
 
+  // Forgot / Reset password fields
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPw, setShowNewPw] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
@@ -55,6 +61,9 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       setShowLoginPw(false);
       setShowRegPw(false);
       setShowRegConfirm(false);
+      setShowNewPw(false);
+      setNewPassword('');
+      setConfirmNewPassword('');
     }
   }, [isOpen, initialMode]);
 
@@ -219,7 +228,82 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     }
   };
 
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    const email = forgotEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo
+      });
+      if (resetErr) {
+        setError(translateSupabaseAuthError(resetErr.message));
+        return;
+      }
+      setNotice(
+        `Đã gửi link đặt lại mật khẩu tới ${email}. Bạn hãy mở hộp thư email và bấm vào link để tạo mật khẩu mới nhé!`
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    if (newPassword.length < 6) {
+      setError('Mật khẩu mới cần tối thiểu 6 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError('Mật khẩu nhập lại chưa khớp.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { error: updateErr } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+      if (updateErr) {
+        setError(translateSupabaseAuthError(updateErr.message));
+        return;
+      }
+      onAuthSuccess('Đổi mật khẩu mới thành công! Bạn đã đăng nhập vào tài khoản.');
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const isRegister = mode === 'register';
+  const isForgot = mode === 'forgot';
+  const isReset = mode === 'reset';
+
+  const modalTitle = isReset
+    ? 'Đặt mật khẩu mới'
+    : isForgot
+      ? 'Quên mật khẩu'
+      : isRegister
+        ? 'Đăng ký tài khoản'
+        : 'Đăng nhập';
+
+  const modalSubtitle = isReset
+    ? 'Nhập mật khẩu mới cho tài khoản Hà Phương Tea của bạn'
+    : isForgot
+      ? 'Nhập email đã đăng ký để nhận link đặt lại mật khẩu'
+      : isRegister
+        ? 'Tạo tài khoản đồng bộ trên mọi thiết bị với Supabase'
+        : 'Đăng nhập để quản lý đơn hàng và thực đơn Hà Phương Tea';
 
   return (
     <div
@@ -236,13 +320,9 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         <div className="modal-header">
           <div>
             <h3 id="authModalTitle" className="modal-title">
-              {isRegister ? 'Đăng ký tài khoản' : 'Đăng nhập'}
+              {modalTitle}
             </h3>
-            <p className="modal-subtitle">
-              {isRegister
-                ? 'Tạo tài khoản đồng bộ trên mọi thiết bị với Supabase'
-                : 'Đăng nhập để quản lý đơn hàng và thực đơn Hà Phương Tea'}
-            </p>
+            <p className="modal-subtitle">{modalSubtitle}</p>
           </div>
           <button className="icon-btn modal-close" aria-label="Đóng" onClick={onClose}>
             &times;
@@ -250,26 +330,28 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         </div>
 
         <div className="modal-body">
-          <div className="auth-tabs" role="tablist">
-            <button
-              type="button"
-              className={`auth-tab ${!isRegister ? 'active' : ''}`}
-              role="tab"
-              aria-selected={!isRegister}
-              onClick={() => switchMode('login')}
-            >
-              Đăng nhập
-            </button>
-            <button
-              type="button"
-              className={`auth-tab ${isRegister ? 'active' : ''}`}
-              role="tab"
-              aria-selected={isRegister}
-              onClick={() => switchMode('register')}
-            >
-              Đăng ký
-            </button>
-          </div>
+          {!isForgot && !isReset && (
+            <div className="auth-tabs" role="tablist">
+              <button
+                type="button"
+                className={`auth-tab ${!isRegister ? 'active' : ''}`}
+                role="tab"
+                aria-selected={!isRegister}
+                onClick={() => switchMode('login')}
+              >
+                Đăng nhập
+              </button>
+              <button
+                type="button"
+                className={`auth-tab ${isRegister ? 'active' : ''}`}
+                role="tab"
+                aria-selected={isRegister}
+                onClick={() => switchMode('register')}
+              >
+                Đăng ký
+              </button>
+            </div>
+          )}
 
           {error && (
             <div className="auth-error" role="alert">
@@ -294,7 +376,87 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
             </div>
           )}
 
-          {!isRegister ? (
+          {isReset ? (
+            <form className="auth-form" noValidate onSubmit={handleResetPasswordSubmit}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="newPasswordInput">
+                  Mật khẩu mới <span className="req">*</span>
+                </label>
+                <div className="password-field">
+                  <input
+                    type={showNewPw ? 'text' : 'password'}
+                    id="newPasswordInput"
+                    className="form-input"
+                    placeholder="Tối thiểu 6 ký tự"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowNewPw((v) => !v)}
+                  >
+                    {showNewPw ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="confirmNewPasswordInput">
+                  Nhập lại mật khẩu mới <span className="req">*</span>
+                </label>
+                <input
+                  type={showNewPw ? 'text' : 'password'}
+                  id="confirmNewPasswordInput"
+                  className="form-input"
+                  placeholder="Nhập lại mật khẩu mới"
+                  autoComplete="new-password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  required
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
+                {submitting ? 'Đang cập nhật...' : 'Lưu mật khẩu mới'}
+              </button>
+            </form>
+          ) : isForgot ? (
+            <form className="auth-form" noValidate onSubmit={handleForgotSubmit}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="forgotEmailInput">
+                  Email đã đăng ký <span className="req">*</span>
+                </label>
+                <input
+                  type="email"
+                  id="forgotEmailInput"
+                  className="form-input"
+                  placeholder="VD: ten@email.com"
+                  autoComplete="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  required
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
+                {submitting ? 'Đang gửi link...' : 'Gửi link đặt lại mật khẩu'}
+              </button>
+
+              <p className="auth-switch-text">
+                Nhớ lại mật khẩu rồi?{' '}
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  onClick={() => switchMode('login')}
+                >
+                  Quay lại đăng nhập
+                </button>
+              </p>
+            </form>
+          ) : !isRegister ? (
             <form className="auth-form" noValidate onSubmit={handleLogin}>
               <div className="form-group">
                 <label className="form-label" htmlFor="loginEmail">
@@ -335,6 +497,19 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     {showLoginPw ? 'Ẩn' : 'Hiện'}
                   </button>
                 </div>
+              </div>
+
+              <div style={{ textAlign: 'right', margin: '-6px 0 14px' }}>
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  onClick={() => {
+                    setForgotEmail(loginEmail);
+                    switchMode('forgot');
+                  }}
+                >
+                  Quên mật khẩu?
+                </button>
               </div>
 
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>

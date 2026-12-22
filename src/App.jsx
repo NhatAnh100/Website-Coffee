@@ -200,13 +200,18 @@ export default function App() {
       }
     });
 
+    const isRecoveryRedirect = hashParams.get('type') === 'recovery';
+
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((event, session) => {
       const sessionUser = session?.user || null;
       setUser(sessionUser);
       fetchUserData(sessionUser);
-      if (event === 'SIGNED_IN' && isEmailConfirmRedirect && sessionUser) {
+      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && isRecoveryRedirect)) {
+        setAuthModalState({ open: true, mode: 'reset' });
+        window.history.replaceState(null, '', `${window.location.pathname}#trang-chu`);
+      } else if (event === 'SIGNED_IN' && isEmailConfirmRedirect && sessionUser) {
         window.history.replaceState(null, '', `${window.location.pathname}#trang-chu`);
       }
     });
