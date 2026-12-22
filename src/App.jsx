@@ -173,22 +173,46 @@ export default function App() {
   useEffect(() => {
     fetchMenuFromSupabase();
 
+    // Handle email confirmation redirect errors cleanly in Vietnamese
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const hashErrorCode = hashParams.get('error_code');
+    const hashErrorDesc = hashParams.get('error_description');
+    if (hashErrorCode || hashParams.get('error')) {
+      const msg =
+        hashErrorCode === 'otp_expired'
+          ? 'Link xác nhận email đã hết hạn hoặc đã được dùng trước đó. Bạn hãy thử đăng nhập hoặc bấm gửi lại email xác nhận nhé.'
+          : `Không thể xác nhận email: ${hashErrorDesc || 'Vui lòng thử lại.'}`;
+      showToast(msg, 'accent');
+      window.history.replaceState(null, '', '#trang-chu');
+    }
+
+    const isEmailConfirmRedirect =
+      hashParams.has('access_token') ||
+      new URLSearchParams(window.location.search).has('code');
+
     supabase.auth.getSession().then(({ data }) => {
       const sessionUser = data.session?.user || null;
       setUser(sessionUser);
       fetchUserData(sessionUser);
+      if (isEmailConfirmRedirect && sessionUser) {
+        showToast('Xác nhận email thành công! Chào mừng bạn đến với Hà Phương Tea.');
+        window.history.replaceState(null, '', `${window.location.pathname}#trang-chu`);
+      }
     });
 
     const {
       data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       const sessionUser = session?.user || null;
       setUser(sessionUser);
       fetchUserData(sessionUser);
+      if (event === 'SIGNED_IN' && isEmailConfirmRedirect && sessionUser) {
+        window.history.replaceState(null, '', `${window.location.pathname}#trang-chu`);
+      }
     });
 
     return () => subscription.unsubscribe();
-  }, [fetchMenuFromSupabase, fetchUserData]);
+  }, [fetchMenuFromSupabase, fetchUserData, showToast]);
 
   const switchView = (viewName, categoryId = null) => {
     const target = viewName === 'menu' ? 'menu' : 'home';

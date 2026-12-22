@@ -28,6 +28,8 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const [mode, setMode] = useState(initialMode);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [needsResendEmail, setNeedsResendEmail] = useState('');
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Login fields
@@ -49,6 +51,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       setMode(initialMode);
       setError('');
       setNotice('');
+      setNeedsResendEmail('');
       setShowLoginPw(false);
       setShowRegPw(false);
       setShowRegConfirm(false);
@@ -61,6 +64,31 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     setMode(nextMode);
     setError('');
     setNotice('');
+    setNeedsResendEmail('');
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!needsResendEmail || resending) return;
+    setResending(true);
+    setError('');
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const { error: resendErr } = await supabase.auth.resend({
+        type: 'signup',
+        email: needsResendEmail,
+        options: { emailRedirectTo: redirectTo }
+      });
+      if (resendErr) {
+        setError(translateSupabaseAuthError(resendErr.message));
+      } else {
+        setNotice(
+          `Đã gửi lại email xác nhận tới ${needsResendEmail}. Bạn hãy mở email mới nhất và bấm link xác nhận nhé!`
+        );
+        setNeedsResendEmail('');
+      }
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleLogin = async (e) => {
@@ -86,6 +114,9 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       });
       if (authErr) {
         setError(translateSupabaseAuthError(authErr.message));
+        if (String(authErr.message || '').toLowerCase().includes('email not confirmed')) {
+          setNeedsResendEmail(email);
+        }
         return;
       }
       const user = data.user;
@@ -151,6 +182,9 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
 
       if (authErr) {
         setError(translateSupabaseAuthError(authErr.message));
+        if (String(authErr.message || '').toLowerCase().includes('email not confirmed')) {
+          setNeedsResendEmail(email);
+        }
         return;
       }
 
@@ -231,7 +265,18 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
 
           {error && (
             <div className="auth-error" role="alert">
-              {error}
+              <div>{error}</div>
+              {needsResendEmail && (
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  style={{ marginTop: 6 }}
+                  disabled={resending}
+                  onClick={handleResendConfirmation}
+                >
+                  {resending ? 'Đang gửi lại...' : 'Gửi lại email xác nhận ngay'}
+                </button>
+              )}
             </div>
           )}
 
