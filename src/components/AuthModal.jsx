@@ -188,6 +188,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         return;
       }
 
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setError(
+          'Email này đã được đăng ký và kích hoạt trước đó rồi. Hãy chuyển sang tab Đăng nhập để vào tài khoản nhé!'
+        );
+        setLoginEmail(email);
+        return;
+      }
+
       if (data.session && data.user) {
         await supabase.from('profiles').upsert(
           {
