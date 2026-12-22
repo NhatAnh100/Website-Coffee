@@ -1,0 +1,225 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { getUserInitial } from '../data/defaults.js';
+
+export default function Header({
+  currentView,
+  onSwitchView,
+  cartCount,
+  onOpenCart,
+  user,
+  profile,
+  onOpenAuth,
+  onOpenAccount,
+  onLogout
+}) {
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const menuWrapRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setDropdownOpen(false);
+    };
+    document.addEventListener('click', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const displayName =
+    profile?.full_name ||
+    user?.user_metadata?.full_name ||
+    user?.email?.split('@')[0] ||
+    'Thành viên';
+  const contactText = profile?.email || user?.email || profile?.phone || '';
+
+  return (
+    <header className="site-header">
+      <div className="site-header-inner">
+        <a
+          href="#trang-chu"
+          className="brand"
+          id="brandLogo"
+          onClick={(e) => {
+            e.preventDefault();
+            onSwitchView('home');
+          }}
+        >
+          <div className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="36" height="36" rx="11" fill="#C46334" />
+              <path
+                d="M11 14H25L23.5 26.5C23.3 27.9 22.1 29 20.7 29H15.3C13.9 29 12.7 27.9 12.5 26.5L11 14Z"
+                fill="#FAF7F2"
+              />
+              <path d="M9.5 14H26.5" stroke="#FAF7F2" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M18 14L20.5 7.5" stroke="#FAF7F2" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx="15.5" cy="24.5" r="1.4" fill="#C46334" />
+              <circle cx="19.5" cy="25.2" r="1.4" fill="#C46334" />
+              <circle cx="17.8" cy="21.8" r="1.3" fill="#C46334" />
+            </svg>
+          </div>
+          <div className="brand-text">
+            <span className="brand-name">Hà Phương Tea</span>
+            <span className="brand-tagline">Artisan Tea &amp; Drink Bar</span>
+          </div>
+        </a>
+
+        <nav className="site-nav" aria-label="Điều hướng chính">
+          <button
+            type="button"
+            className={`site-nav-btn ${currentView === 'home' ? 'active' : ''}`}
+            onClick={() => onSwitchView('home')}
+          >
+            Trang chủ
+          </button>
+          <button
+            type="button"
+            className={`site-nav-btn ${currentView === 'menu' ? 'active' : ''}`}
+            onClick={() => onSwitchView('menu')}
+          >
+            Thức uống
+          </button>
+        </nav>
+
+        <div className="site-header-right">
+          {currentView !== 'menu' && (
+            <button
+              type="button"
+              id="siteHeaderOrderBtn"
+              className="btn btn-primary btn-sm hide-xs"
+              onClick={() => onSwitchView('menu')}
+            >
+              Đặt nước ngay
+            </button>
+          )}
+
+          {!user ? (
+            <div id="headerAuthGuest" className="auth-header-actions">
+              <button
+                type="button"
+                id="openLoginBtn"
+                className="btn btn-outline btn-sm auth-btn-login"
+                onClick={() => onOpenAuth('login')}
+              >
+                Đăng nhập
+              </button>
+              <button
+                type="button"
+                id="openRegisterBtn"
+                className="btn btn-soft btn-sm auth-btn-register"
+                onClick={() => onOpenAuth('register')}
+              >
+                Đăng ký
+              </button>
+            </div>
+          ) : (
+            <div ref={menuWrapRef} id="headerAuthUser" className="user-menu-wrap">
+              <button
+                type="button"
+                id="userMenuBtn"
+                className="user-pill-btn"
+                aria-haspopup="true"
+                aria-expanded={dropdownOpen}
+                onClick={() => setDropdownOpen((v) => !v)}
+              >
+                <span className="user-avatar">{getUserInitial(displayName)}</span>
+                <span className="user-pill-name">{displayName}</span>
+                <svg
+                  className="user-caret"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {dropdownOpen && (
+                <div className="user-dropdown" role="menu">
+                  <div className="user-dropdown-head">
+                    <strong>{displayName}</strong>
+                    <span>{contactText}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="user-dropdown-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      onOpenAccount();
+                    }}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <span>Tài khoản &amp; Đơn hàng</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="user-dropdown-item danger"
+                    role="menuitem"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      onLogout();
+                    }}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <button id="openCartBtn" className="cart-btn" aria-label="Mở giỏ hàng" onClick={onOpenCart}>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="9" cy="21" r="1" />
+              <circle cx="20" cy="21" r="1" />
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            </svg>
+            <span id="cartCountBadge" className="cart-badge">
+              {cartCount}
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

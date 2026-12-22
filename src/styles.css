@@ -360,6 +360,18 @@ img {
   margin-bottom: 14px;
 }
 
+.auth-success {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #EAF7EE;
+  border: 1px solid rgba(46, 139, 87, 0.28);
+  color: #1F6B43;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
 .password-field {
   position: relative;
 }

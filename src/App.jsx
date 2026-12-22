@@ -1,0 +1,609 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { supabase } from './lib/supabase.js';
+import {
+  CART_STORAGE_KEY,
+  DEFAULT_CATEGORIES,
+  DEFAULT_DRINKS,
+  formatVND,
+  mapCategoryFromDb,
+  mapDrinkFromDb,
+  slugify
+} from './data/defaults.js';
+import Header from './components/Header.jsx';
+import HomeView from './components/HomeView.jsx';
+import MenuView from './components/MenuView.jsx';
+import DrinkModal from './components/DrinkModal.jsx';
+import CategoryModal from './components/CategoryModal.jsx';
+import OrderModal from './components/OrderModal.jsx';
+import CartDrawer from './components/CartDrawer.jsx';
+import AuthModal from './components/AuthModal.jsx';
+import AccountModal from './components/AccountModal.jsx';
+
+export default function App() {
+  const [currentView, setCurrentView] = useState(() =>
+    window.location.hash === '#thuc-don' ? 'menu' : 'home'
+  );
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [drinks, setDrinks] = useState(DEFAULT_DRINKS);
+  const [cart, setCart] = useState(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [activeCategoryId, setActiveCategoryId] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('default');
+  const [quickPriceMode, setQuickPriceMode] = useState(false);
+  const [flashedDrinkId, setFlashedDrinkId] = useState(null);
+
+  // Drawers & Modals
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [drinkModalState, setDrinkModalState] = useState({ open: false, drinkId: null });
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [orderDrinkId, setOrderDrinkId] = useState(null);
+  const [authModalState, setAuthModalState] = useState({ open: false, mode: 'login' });
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+
+  // Supabase Auth & Account State
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+
+  // Toasts
+  const [toasts, setToasts] = useState([]);
+
+  const showToast = useCallback((message, variant = 'success') => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setToasts((prev) => [...prev, { id, message, variant }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  }, []);
+
+  const flashDrinkCard = useCallback((drinkId) => {
+    setFlashedDrinkId(drinkId);
+    setTimeout(() => setFlashedDrinkId(null), 900);
+  }, []);
+
+  // Sync quick-price body class
+  useEffect(() => {
+    document.body.classList.toggle('quick-price-active', quickPriceMode);
+    return () => document.body.classList.remove('quick-price-active');
+  }, [quickPriceMode]);
+
+  // Persist cart in localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart]);
+
+  // Hash navigation
+  useEffect(() => {
+    const onHashChange = () => {
+      setCurrentView(window.location.hash === '#thuc-don' ? 'menu' : 'home');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Global Escape handler
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setDrinkModalState({ open: false, drinkId: null });
+        setCategoryModalOpen(false);
+        setOrderDrinkId(null);
+        setAuthModalState((prev) => ({ ...prev, open: false }));
+        setAccountModalOpen(false);
+        setCartOpen(false);
+        setMobileSidebarOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Fetch menu (categories + drinks) from Supabase
+  const fetchMenuFromSupabase = useCallback(async () => {
+    const [catRes, drinkRes] = await Promise.all([
+      supabase.from('categories').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+      supabase.from('drinks').select('*').order('created_at', { ascending: false })
+    ]);
+
+    if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
+      setCategories(catRes.data.map(mapCategoryFromDb));
+    }
+    if (!drinkRes.error && Array.isArray(drinkRes.data) && drinkRes.data.length > 0) {
+      setDrinks(drinkRes.data.map(mapDrinkFromDb));
+    }
+  }, []);
+
+  // Fetch user profile & orders from Supabase
+  const fetchUserData = useCallback(async (authUser) => {
+    if (!authUser) {
+      setProfile(null);
+      setOrders([]);
+      return;
+    }
+
+    const { data: prof } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (prof) {
+      setProfile(prof);
+    } else {
+      const fallbackName =
+        authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Thành viên';
+      const newProfile = {
+        id: authUser.id,
+        full_name: fallbackName,
+        phone: authUser.user_metadata?.phone || '',
+        email: authUser.email || ''
+      };
+      await supabase.from('profiles').upsert(newProfile, { onConflict: 'id' });
+      setProfile(newProfile);
+    }
+
+    setLoadingOrders(true);
+    const { data: orderRows } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('user_id', authUser.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    setOrders(Array.isArray(orderRows) ? orderRows : []);
+    setLoadingOrders(false);
+  }, []);
+
+  // Initial load + Auth subscription
+  useEffect(() => {
+    fetchMenuFromSupabase();
+
+    supabase.auth.getSession().then(({ data }) => {
+      const sessionUser = data.session?.user || null;
+      setUser(sessionUser);
+      fetchUserData(sessionUser);
+    });
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const sessionUser = session?.user || null;
+      setUser(sessionUser);
+      fetchUserData(sessionUser);
+    });
+
+    return () => subscription.unsubscribe();
+  }, [fetchMenuFromSupabase, fetchUserData]);
+
+  const switchView = (viewName, categoryId = null) => {
+    const target = viewName === 'menu' ? 'menu' : 'home';
+    setCurrentView(target);
+    if (categoryId) setActiveCategoryId(categoryId);
+    const nextHash = target === 'menu' ? '#thuc-don' : '#trang-chu';
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const requireAuthForAdmin = (actionLabel) => {
+    if (user) return true;
+    showToast(`Vui lòng đăng nhập để ${actionLabel} lên hệ thống.`, 'accent');
+    setAuthModalState({ open: true, mode: 'login' });
+    return false;
+  };
+
+  // Menu Management (Synced with Supabase)
+  const handleSaveDrink = async (payload) => {
+    if (!requireAuthForAdmin('lưu thay đổi thực đơn')) return;
+
+    if (payload.id) {
+      const { error } = await supabase
+        .from('drinks')
+        .update({
+          name: payload.name,
+          category_id: payload.categoryId,
+          price: payload.price,
+          old_price: payload.oldPrice,
+          badge: payload.badge,
+          description: payload.desc,
+          image: payload.image
+        })
+        .eq('id', payload.id);
+
+      if (error) {
+        showToast(`Lỗi lưu món: ${error.message}`, 'accent');
+        return;
+      }
+
+      setDrinks((prev) =>
+        prev.map((d) => (d.id === payload.id ? { ...d, ...payload } : d))
+      );
+      setDrinkModalState({ open: false, drinkId: null });
+      flashDrinkCard(payload.id);
+      showToast(`Đã cập nhật "${payload.name}" (${formatVND(payload.price)})`);
+    } else {
+      const newId = `drink-${Date.now()}`;
+      const { error } = await supabase.from('drinks').insert({
+        id: newId,
+        name: payload.name,
+        category_id: payload.categoryId,
+        price: payload.price,
+        old_price: payload.oldPrice,
+        badge: payload.badge,
+        description: payload.desc,
+        image: payload.image
+      });
+
+      if (error) {
+        showToast(`Lỗi thêm món: ${error.message}`, 'accent');
+        return;
+      }
+
+      const created = { ...payload, id: newId };
+      setDrinks((prev) => [created, ...prev]);
+      if (activeCategoryId !== 'all' && activeCategoryId !== payload.categoryId) {
+        setActiveCategoryId(payload.categoryId);
+      }
+      setDrinkModalState({ open: false, drinkId: null });
+      flashDrinkCard(newId);
+      showToast(`Đã thêm "${payload.name}" vào thực đơn!`);
+    }
+  };
+
+  const handleDeleteDrink = async (drinkId) => {
+    if (!requireAuthForAdmin('xóa món')) return;
+    const drink = drinks.find((d) => d.id === drinkId);
+    if (!drink) return;
+    if (!window.confirm(`Bạn có chắc muốn xóa "${drink.name}" khỏi thực đơn?`)) return;
+
+    const { error } = await supabase.from('drinks').delete().eq('id', drinkId);
+    if (error) {
+      showToast(`Lỗi xóa món: ${error.message}`, 'accent');
+      return;
+    }
+
+    setDrinks((prev) => prev.filter((d) => d.id !== drinkId));
+    setDrinkModalState({ open: false, drinkId: null });
+    showToast(`Đã xóa "${drink.name}" khỏi thực đơn.`, 'accent');
+  };
+
+  const handleSaveInlinePrice = async (drinkId, rawVal) => {
+    if (!requireAuthForAdmin('cập nhật giá')) return false;
+    if (!Number.isFinite(rawVal) || rawVal < 1000) {
+      showToast('Vui lòng nhập giá hợp lệ (tối thiểu 1.000₫).', 'accent');
+      return false;
+    }
+    const drink = drinks.find((d) => d.id === drinkId);
+    if (!drink) return false;
+
+    const newPrice = Math.round(rawVal);
+    const newOldPrice = drink.oldPrice && drink.oldPrice > newPrice ? drink.oldPrice : null;
+
+    const { error } = await supabase
+      .from('drinks')
+      .update({ price: newPrice, old_price: newOldPrice })
+      .eq('id', drinkId);
+
+    if (error) {
+      showToast(`Lỗi cập nhật giá: ${error.message}`, 'accent');
+      return false;
+    }
+
+    setDrinks((prev) =>
+      prev.map((d) => (d.id === drinkId ? { ...d, price: newPrice, oldPrice: newOldPrice } : d))
+    );
+    flashDrinkCard(drinkId);
+    showToast(`Đã cập nhật giá "${drink.name}" thành ${formatVND(newPrice)}`);
+    return true;
+  };
+
+  const handleBulkPriceDelta = async (delta, targetDrinks) => {
+    if (!requireAuthForAdmin('chỉnh giá hàng loạt')) return;
+    if (!targetDrinks || targetDrinks.length === 0) return;
+
+    const updates = targetDrinks.map((drink) => {
+      const updatedPrice = Math.max(5000, drink.price + delta);
+      const updatedOldPrice =
+        drink.oldPrice && drink.oldPrice > updatedPrice ? drink.oldPrice : null;
+      return { id: drink.id, price: updatedPrice, oldPrice: updatedOldPrice };
+    });
+
+    const results = await Promise.all(
+      updates.map((u) =>
+        supabase
+          .from('drinks')
+          .update({ price: u.price, old_price: u.oldPrice })
+          .eq('id', u.id)
+      )
+    );
+
+    if (results.some((r) => r.error)) {
+      showToast('Một số món chưa cập nhật được giá. Vui lòng thử lại.', 'accent');
+      return;
+    }
+
+    const updateMap = new Map(updates.map((u) => [u.id, u]));
+    setDrinks((prev) =>
+      prev.map((d) => {
+        const hit = updateMap.get(d.id);
+        return hit ? { ...d, price: hit.price, oldPrice: hit.oldPrice } : d;
+      })
+    );
+    const label = delta > 0 ? `+${formatVND(delta)}` : `-${formatVND(Math.abs(delta))}`;
+    showToast(`Đã điều chỉnh ${label} cho ${updates.length} đồ uống`);
+  };
+
+  const handleSaveCategory = async ({ name, icon }) => {
+    if (!requireAuthForAdmin('thêm loại nước mới')) return;
+    const baseId = slugify(name);
+    const id = categories.some((c) => c.id === baseId)
+      ? `${baseId}-${Date.now().toString().slice(-3)}`
+      : baseId;
+    const desc = `Các món ${name.toLowerCase()} thơm ngon đặc biệt`;
+
+    const { error } = await supabase.from('categories').insert({
+      id,
+      name,
+      icon,
+      description: desc,
+      sort_order: categories.length + 1
+    });
+
+    if (error) {
+      showToast(`Lỗi thêm loại nước: ${error.message}`, 'accent');
+      return;
+    }
+
+    setCategories((prev) => [...prev, { id, name, icon, desc }]);
+    setActiveCategoryId(id);
+    setCategoryModalOpen(false);
+    showToast(`Đã thêm loại nước "${name}"`);
+  };
+
+  // Cart & Checkout (Orders persisted in Supabase)
+  const handleAddToCart = (cartItem) => {
+    setCart((prev) => {
+      const existingIdx = prev.findIndex(
+        (item) =>
+          item.drinkId === cartItem.drinkId &&
+          item.size === cartItem.size &&
+          item.sugar === cartItem.sugar &&
+          item.ice === cartItem.ice &&
+          JSON.stringify(item.toppings) === JSON.stringify(cartItem.toppings)
+      );
+      if (existingIdx !== -1) {
+        return prev.map((item, idx) =>
+          idx === existingIdx ? { ...item, qty: item.qty + cartItem.qty } : item
+        );
+      }
+      return [...prev, cartItem];
+    });
+    setOrderDrinkId(null);
+    showToast(`Đã thêm ${cartItem.qty} ly "${cartItem.name}" vào giỏ hàng`);
+  };
+
+  const handleRemoveCartItem = (index) => {
+    setCart((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleChangeCartQty = (index, delta) => {
+    setCart((prev) =>
+      prev
+        .map((item, i) => (i === index ? { ...item, qty: item.qty + delta } : item))
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const handleCheckout = async () => {
+    if (cart.length === 0 || checkingOut) return;
+    const total = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+    const count = cart.reduce((sum, item) => sum + item.qty, 0);
+    const itemsSummary = cart
+      .map((item) => `${item.qty}x ${item.name} (${item.size})`)
+      .join(', ');
+    const orderCode = String(Date.now()).slice(-6);
+    const customerName =
+      profile?.full_name ||
+      user?.user_metadata?.full_name ||
+      user?.email?.split('@')[0] ||
+      'Khách lẻ';
+
+    setCheckingOut(true);
+    try {
+      const { error } = await supabase.from('orders').insert({
+        order_code: orderCode,
+        user_id: user ? user.id : null,
+        customer_name: customerName,
+        total_items: count,
+        total_price: total,
+        items: cart,
+        items_summary: itemsSummary,
+        status: 'pending'
+      });
+
+      if (error) {
+        showToast(`Không thể lưu đơn hàng: ${error.message}`, 'accent');
+        return;
+      }
+
+      setCart([]);
+      setCartOpen(false);
+      if (user) {
+        fetchUserData(user);
+      }
+      const customerNote = user ? ` cho ${customerName}` : '';
+      showToast(
+        `Đặt hàng thành công #${orderCode} (${count} ly • ${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`
+      );
+    } finally {
+      setCheckingOut(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    const name = profile?.full_name || user?.email || '';
+    await supabase.auth.signOut();
+    setAccountModalOpen(false);
+    showToast(name ? `Đã đăng xuất khỏi tài khoản ${name}.` : 'Đã đăng xuất.');
+  };
+
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const editingDrink = drinkModalState.drinkId
+    ? drinks.find((d) => d.id === drinkModalState.drinkId) || null
+    : null;
+  const orderDrink = orderDrinkId ? drinks.find((d) => d.id === orderDrinkId) || null : null;
+  const orderDrinkCategory = orderDrink
+    ? categories.find((c) => c.id === orderDrink.categoryId) || null
+    : null;
+
+  return (
+    <>
+      <div
+        id="sidebarBackdrop"
+        className={`backdrop ${mobileSidebarOpen ? 'show' : ''}`}
+        aria-hidden={!mobileSidebarOpen}
+        onClick={() => setMobileSidebarOpen(false)}
+      />
+
+      <Header
+        currentView={currentView}
+        onSwitchView={(v) => switchView(v)}
+        cartCount={cartCount}
+        onOpenCart={() => setCartOpen(true)}
+        user={user}
+        profile={profile}
+        onOpenAuth={(mode) => setAuthModalState({ open: true, mode })}
+        onOpenAccount={() => {
+          if (user) fetchUserData(user);
+          setAccountModalOpen(true);
+        }}
+        onLogout={handleLogout}
+      />
+
+      {currentView === 'home' ? (
+        <HomeView
+          isActive={currentView === 'home'}
+          categories={categories}
+          drinks={drinks}
+          onGoMenu={() => switchView('menu')}
+          onSelectCategory={(catId) => switchView('menu', catId)}
+          onOrderDrink={(drinkId) => setOrderDrinkId(drinkId)}
+        />
+      ) : (
+        <MenuView
+          isActive={currentView === 'menu'}
+          categories={categories}
+          drinks={drinks}
+          activeCategoryId={activeCategoryId}
+          onSelectCategory={setActiveCategoryId}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          quickPriceMode={quickPriceMode}
+          onToggleQuickPrice={(enabled) => {
+            if (enabled && !requireAuthForAdmin('sửa giá trực tiếp')) return;
+            setQuickPriceMode(enabled);
+          }}
+          flashedDrinkId={flashedDrinkId}
+          mobileSidebarOpen={mobileSidebarOpen}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          onCloseMobileSidebar={() => setMobileSidebarOpen(false)}
+          onOpenAddCategory={() => {
+            if (requireAuthForAdmin('thêm loại nước mới')) setCategoryModalOpen(true);
+          }}
+          onOpenAddDrink={() => {
+            if (requireAuthForAdmin('thêm món nước mới')) {
+              setDrinkModalState({ open: true, drinkId: null });
+            }
+          }}
+          onOpenEditDrink={(drinkId) => {
+            if (requireAuthForAdmin('chỉnh sửa món nước')) {
+              setDrinkModalState({ open: true, drinkId });
+            }
+          }}
+          onDeleteDrink={handleDeleteDrink}
+          onSaveInlinePrice={handleSaveInlinePrice}
+          onBulkPriceDelta={handleBulkPriceDelta}
+          onOrderDrink={(drinkId) => setOrderDrinkId(drinkId)}
+        />
+      )}
+
+      <DrinkModal
+        isOpen={drinkModalState.open}
+        editingDrink={editingDrink}
+        categories={categories}
+        defaultCategoryId={activeCategoryId !== 'all' ? activeCategoryId : categories[0]?.id || ''}
+        onClose={() => setDrinkModalState({ open: false, drinkId: null })}
+        onSave={handleSaveDrink}
+        onDelete={handleDeleteDrink}
+        onToast={showToast}
+      />
+
+      <CategoryModal
+        isOpen={categoryModalOpen}
+        onClose={() => setCategoryModalOpen(false)}
+        onSave={handleSaveCategory}
+      />
+
+      <OrderModal
+        drink={orderDrink}
+        category={orderDrinkCategory}
+        onClose={() => setOrderDrinkId(null)}
+        onConfirm={handleAddToCart}
+      />
+
+      <CartDrawer
+        isOpen={cartOpen}
+        cart={cart}
+        checkingOut={checkingOut}
+        onClose={() => setCartOpen(false)}
+        onRemoveItem={handleRemoveCartItem}
+        onChangeQty={handleChangeCartQty}
+        onCheckout={handleCheckout}
+      />
+
+      <AuthModal
+        isOpen={authModalState.open}
+        initialMode={authModalState.mode}
+        onClose={() => setAuthModalState((prev) => ({ ...prev, open: false }))}
+        onAuthSuccess={(msg) => showToast(msg)}
+      />
+
+      <AccountModal
+        isOpen={accountModalOpen}
+        user={user}
+        profile={profile}
+        orders={orders}
+        loadingOrders={loadingOrders}
+        onClose={() => setAccountModalOpen(false)}
+        onLogout={handleLogout}
+      />
+
+      <div id="toastContainer" className="toast-container" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast ${t.variant === 'accent' ? 'toast-accent' : ''}`}>
+            <span className="toast-dot" />
+            <span>{t.message}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
