@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'moc_tra_menu_v1';
+  const AUTH_USERS_KEY = 'moc_tra_users_v1';
+  const AUTH_SESSION_KEY = 'moc_tra_session_v1';
   const PROMO_INTERVAL_MS = 3000;
 
   const PRESET_IMAGES = [
@@ -129,7 +131,9 @@
     promoIndex: 0,
     promoTrackPos: 0,
     promoTimerId: null,
-    promoSnapTimerId: null
+    promoSnapTimerId: null,
+    currentUser: null,
+    authMode: 'login'
   };
 
   // DOM References
@@ -237,7 +241,40 @@
     headerAddDrinkBtn: document.getElementById('headerAddDrinkBtn'),
     sidebarAddDrinkBtn: document.getElementById('sidebarAddDrinkBtn'),
     brandLogo: document.getElementById('brandLogo'),
-    toastContainer: document.getElementById('toastContainer')
+    toastContainer: document.getElementById('toastContainer'),
+
+    // Auth & Account
+    headerAuthGuest: document.getElementById('headerAuthGuest'),
+    headerAuthUser: document.getElementById('headerAuthUser'),
+    openLoginBtn: document.getElementById('openLoginBtn'),
+    openRegisterBtn: document.getElementById('openRegisterBtn'),
+    userMenuBtn: document.getElementById('userMenuBtn'),
+    userAvatarInitial: document.getElementById('userAvatarInitial'),
+    userHeaderName: document.getElementById('userHeaderName'),
+    userDropdown: document.getElementById('userDropdown'),
+    userDropdownName: document.getElementById('userDropdownName'),
+    userDropdownContact: document.getElementById('userDropdownContact'),
+    openAccountModalBtn: document.getElementById('openAccountModalBtn'),
+    logoutBtn: document.getElementById('logoutBtn'),
+    authModalTitle: document.getElementById('authModalTitle'),
+    authModalSubtitle: document.getElementById('authModalSubtitle'),
+    authFormError: document.getElementById('authFormError'),
+    loginForm: document.getElementById('loginForm'),
+    loginIdentifier: document.getElementById('loginIdentifier'),
+    loginPassword: document.getElementById('loginPassword'),
+    loginRemember: document.getElementById('loginRemember'),
+    registerForm: document.getElementById('registerForm'),
+    registerName: document.getElementById('registerName'),
+    registerIdentifier: document.getElementById('registerIdentifier'),
+    registerPassword: document.getElementById('registerPassword'),
+    registerConfirmPassword: document.getElementById('registerConfirmPassword'),
+    accountAvatar: document.getElementById('accountAvatar'),
+    accountName: document.getElementById('accountName'),
+    accountContact: document.getElementById('accountContact'),
+    accountJoined: document.getElementById('accountJoined'),
+    accountOrderCount: document.getElementById('accountOrderCount'),
+    accountOrdersList: document.getElementById('accountOrdersList'),
+    accountLogoutBtn: document.getElementById('accountLogoutBtn')
   };
 
   // ============================================================
@@ -2290,11 +2327,62 @@
       if (state.cart.length === 0) return;
       const total = state.cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
       const count = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      const itemsSummary = state.cart.map((item) => `${item.qty}x ${item.name} (${item.size})`).join(', ');
+      if (state.currentUser) {
+        recordUserOrder({ count, total, itemsSummary });
+      }
       state.cart = [];
       saveState();
       renderCart();
       closeCartDrawer();
-      showToast(`Đặt hàng thành công ${count} ly (${formatVND(total)})! Quán đang chuẩn bị nước cho bạn.`);
+      const customerNote = state.currentUser ? ` cho ${state.currentUser.name}` : '';
+      showToast(`Đặt hàng thành công ${count} ly (${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`);
+    });
+
+    // Auth & Account Events
+    el.openLoginBtn.addEventListener('click', () => openAuthModal('login'));
+    el.openRegisterBtn.addEventListener('click', () => openAuthModal('register'));
+
+    document.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => setAuthTab(tab.dataset.authTab));
+    });
+
+    document.querySelectorAll('[data-auth-switch]').forEach((btn) => {
+      btn.addEventListener('click', () => setAuthTab(btn.dataset.authSwitch));
+    });
+
+    document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePassword);
+        if (!input) return;
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        btn.textContent = showing ? 'Hiện' : 'Ẩn';
+      });
+    });
+
+    el.loginForm.addEventListener('submit', handleLoginSubmit);
+    el.registerForm.addEventListener('submit', handleRegisterSubmit);
+
+    el.userMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = el.userDropdown.classList.contains('hidden');
+      toggleUserDropdown(willOpen);
+    });
+
+    el.openAccountModalBtn.addEventListener('click', () => {
+      toggleUserDropdown(false);
+      renderAccountModal();
+      openModal('accountModal');
+    });
+
+    el.logoutBtn.addEventListener('click', handleLogout);
+    el.accountLogoutBtn.addEventListener('click', handleLogout);
+
+    document.addEventListener('click', (e) => {
+      if (!el.headerAuthUser.contains(e.target)) {
+        toggleUserDropdown(false);
+      }
     });
 
     // Close modals via close buttons or clicking backdrop
@@ -2310,17 +2398,357 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['drinkModal', 'categoryModal', 'orderModal'].forEach(closeModal);
+        ['drinkModal', 'categoryModal', 'orderModal', 'authModal', 'accountModal'].forEach(closeModal);
+        toggleUserDropdown(false);
         closeCartDrawer();
         closeMobileSidebar();
       }
     });
   }
 
+  // ============================================================
+  // AUTHENTICATION (LOCAL STORAGE)
+  // ============================================================
+
+  function normalizeIdentifier(raw) {
+    const trimmed = String(raw || '').trim();
+    if (trimmed.includes('@')) {
+      return trimmed.toLowerCase();
+    }
+    return trimmed.replace(/[\s.-]+/g, '');
+  }
+
+  function isValidIdentifier(normalized) {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const phoneRe = /^\+?\d{9,12}$/;
+    return emailRe.test(normalized) || phoneRe.test(normalized);
+  }
+
+  async function hashPassword(password) {
+    const text = `haphuongtea::${password}`;
+    if (window.crypto && window.crypto.subtle) {
+      const data = new TextEncoder().encode(text);
+      const digest = await window.crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `fnv_${(hash >>> 0).toString(16)}`;
+  }
+
+  function loadAuthUsers() {
+    try {
+      const raw = localStorage.getItem(AUTH_USERS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveAuthUsers(users) {
+    try {
+      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+    } catch (err) {
+      console.warn('Không thể lưu danh sách tài khoản:', err);
+    }
+  }
+
+  function saveAuthSession(userId, remember) {
+    try {
+      if (remember) {
+        localStorage.setItem(AUTH_SESSION_KEY, userId);
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+      } else {
+        sessionStorage.setItem(AUTH_SESSION_KEY, userId);
+        localStorage.removeItem(AUTH_SESSION_KEY);
+      }
+    } catch (err) {
+      console.warn('Không thể lưu phiên đăng nhập:', err);
+    }
+  }
+
+  function clearAuthSession() {
+    try {
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  function loadAuthSession() {
+    try {
+      const userId = localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY);
+      if (!userId) {
+        state.currentUser = null;
+        return;
+      }
+      const users = loadAuthUsers();
+      state.currentUser = users.find((u) => u.id === userId) || null;
+      if (!state.currentUser) clearAuthSession();
+    } catch {
+      state.currentUser = null;
+    }
+  }
+
+  function getUserInitial(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'U';
+    return parts[parts.length - 1].charAt(0).toUpperCase();
+  }
+
+  function formatDateVi(isoString) {
+    try {
+      return new Date(isoString).toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return '';
+    }
+  }
+
+  function toggleUserDropdown(open) {
+    el.userDropdown.classList.toggle('hidden', !open);
+    el.userMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function renderAuthHeader() {
+    const user = state.currentUser;
+    if (!user) {
+      el.headerAuthGuest.classList.remove('hidden');
+      el.headerAuthUser.classList.add('hidden');
+      toggleUserDropdown(false);
+      return;
+    }
+
+    el.headerAuthGuest.classList.add('hidden');
+    el.headerAuthUser.classList.remove('hidden');
+    el.userAvatarInitial.textContent = getUserInitial(user.name);
+    el.userHeaderName.textContent = user.name;
+    el.userDropdownName.textContent = user.name;
+    el.userDropdownContact.textContent = user.contactDisplay || user.identifier;
+  }
+
+  function renderAccountModal() {
+    const user = state.currentUser;
+    if (!user) return;
+    el.accountAvatar.textContent = getUserInitial(user.name);
+    el.accountName.textContent = user.name;
+    el.accountContact.textContent = user.contactDisplay || user.identifier;
+    el.accountJoined.textContent = user.createdAt ? `Tham gia: ${formatDateVi(user.createdAt)}` : 'Thành viên Hà Phương Tea';
+
+    const orders = Array.isArray(user.orders) ? user.orders : [];
+    el.accountOrderCount.textContent = `${orders.length} đơn`;
+
+    if (orders.length === 0) {
+      el.accountOrdersList.innerHTML = `<div class="account-orders-empty">Bạn chưa có đơn hàng nào. Hãy chọn món nước yêu thích ngay nhé!</div>`;
+      return;
+    }
+
+    el.accountOrdersList.innerHTML = orders
+      .map(
+        (order) => `
+          <div class="account-order-item">
+            <div class="account-order-top">
+              <strong>Đơn #${escapeHtml(order.id)} • ${order.count} ly</strong>
+              <span class="account-order-price">${formatVND(order.total)}</span>
+            </div>
+            <div class="account-order-meta">${escapeHtml(order.itemsSummary)}</div>
+            <div class="account-order-meta">${escapeHtml(formatDateVi(order.createdAt))}</div>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  function recordUserOrder({ count, total, itemsSummary }) {
+    if (!state.currentUser) return;
+    const users = loadAuthUsers();
+    const idx = users.findIndex((u) => u.id === state.currentUser.id);
+    if (idx === -1) return;
+    const order = {
+      id: String(Date.now()).slice(-6),
+      count,
+      total,
+      itemsSummary,
+      createdAt: new Date().toISOString()
+    };
+    const nextOrders = [order, ...(Array.isArray(users[idx].orders) ? users[idx].orders : [])].slice(0, 20);
+    users[idx] = { ...users[idx], orders: nextOrders };
+    saveAuthUsers(users);
+    state.currentUser = users[idx];
+  }
+
+  function showAuthError(message) {
+    if (!message) {
+      el.authFormError.textContent = '';
+      el.authFormError.classList.add('hidden');
+      return;
+    }
+    el.authFormError.textContent = message;
+    el.authFormError.classList.remove('hidden');
+  }
+
+  function setAuthTab(mode) {
+    const isRegister = mode === 'register';
+    state.authMode = isRegister ? 'register' : 'login';
+    showAuthError('');
+
+    el.authModalTitle.textContent = isRegister ? 'Đăng ký tài khoản' : 'Đăng nhập';
+    el.authModalSubtitle.textContent = isRegister
+      ? 'Tạo tài khoản miễn phí để đặt nước nhanh hơn'
+      : 'Đăng nhập để xem thông tin và đơn hàng của bạn';
+
+    el.loginForm.classList.toggle('hidden', isRegister);
+    el.registerForm.classList.toggle('hidden', !isRegister);
+
+    document.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+      const active = tab.dataset.authTab === state.authMode;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    setTimeout(() => {
+      (isRegister ? el.registerName : el.loginIdentifier).focus();
+    }, 30);
+  }
+
+  function openAuthModal(mode = 'login') {
+    el.loginForm.reset();
+    el.registerForm.reset();
+    el.loginRemember.checked = true;
+    document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+      const input = document.getElementById(btn.dataset.togglePassword);
+      if (input) input.type = 'password';
+      btn.textContent = 'Hiện';
+    });
+    setAuthTab(mode);
+    openModal('authModal');
+  }
+
+  async function handleLoginSubmit(e) {
+    e.preventDefault();
+    showAuthError('');
+
+    const rawIdentifier = el.loginIdentifier.value.trim();
+    const identifier = normalizeIdentifier(rawIdentifier);
+    const password = el.loginPassword.value;
+
+    if (!identifier) {
+      showAuthError('Vui lòng nhập email hoặc số điện thoại.');
+      el.loginIdentifier.focus();
+      return;
+    }
+    if (!password) {
+      showAuthError('Vui lòng nhập mật khẩu.');
+      el.loginPassword.focus();
+      return;
+    }
+
+    const users = loadAuthUsers();
+    const user = users.find((u) => u.identifier === identifier);
+    if (!user) {
+      showAuthError('Tài khoản chưa tồn tại. Bạn có thể chuyển sang tab Đăng ký để tạo mới.');
+      return;
+    }
+
+    const hashed = await hashPassword(password);
+    if (user.passwordHash !== hashed) {
+      showAuthError('Mật khẩu chưa chính xác. Vui lòng thử lại.');
+      el.loginPassword.focus();
+      return;
+    }
+
+    state.currentUser = user;
+    saveAuthSession(user.id, el.loginRemember.checked);
+    renderAuthHeader();
+    closeModal('authModal');
+    showToast(`Chào mừng ${user.name} quay trở lại!`);
+  }
+
+  async function handleRegisterSubmit(e) {
+    e.preventDefault();
+    showAuthError('');
+
+    const name = el.registerName.value.trim();
+    const rawIdentifier = el.registerIdentifier.value.trim();
+    const identifier = normalizeIdentifier(rawIdentifier);
+    const password = el.registerPassword.value;
+    const confirmPassword = el.registerConfirmPassword.value;
+
+    if (name.length < 2) {
+      showAuthError('Vui lòng nhập họ và tên (tối thiểu 2 ký tự).');
+      el.registerName.focus();
+      return;
+    }
+    if (!isValidIdentifier(identifier)) {
+      showAuthError('Vui lòng nhập email hợp lệ hoặc số điện thoại (9–12 chữ số).');
+      el.registerIdentifier.focus();
+      return;
+    }
+    if (password.length < 6) {
+      showAuthError('Mật khẩu cần tối thiểu 6 ký tự.');
+      el.registerPassword.focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      showAuthError('Mật khẩu nhập lại chưa khớp.');
+      el.registerConfirmPassword.focus();
+      return;
+    }
+
+    const users = loadAuthUsers();
+    if (users.some((u) => u.identifier === identifier)) {
+      showAuthError('Email hoặc số điện thoại này đã được đăng ký. Hãy chuyển sang Đăng nhập.');
+      return;
+    }
+
+    const passwordHash = await hashPassword(password);
+    const newUser = {
+      id: 'user-' + Date.now(),
+      name,
+      identifier,
+      contactDisplay: rawIdentifier,
+      passwordHash,
+      createdAt: new Date().toISOString(),
+      orders: []
+    };
+
+    users.push(newUser);
+    saveAuthUsers(users);
+    state.currentUser = newUser;
+    saveAuthSession(newUser.id, true);
+    renderAuthHeader();
+    closeModal('authModal');
+    showToast(`Đăng ký thành công! Xin chào ${newUser.name}.`);
+  }
+
+  function handleLogout() {
+    const name = state.currentUser ? state.currentUser.name : '';
+    state.currentUser = null;
+    clearAuthSession();
+    toggleUserDropdown(false);
+    closeModal('accountModal');
+    renderAuthHeader();
+    showToast(name ? `Đã đăng xuất khỏi tài khoản ${name}.` : 'Đã đăng xuất.');
+  }
+
   // Init
   loadState();
+  loadAuthSession();
   bindEvents();
   const initialView = window.location.hash === '#thuc-don' ? 'menu' : 'home';
   renderAll();
+  renderAuthHeader();
   switchView(initialView, { updateHash: false });
 })();

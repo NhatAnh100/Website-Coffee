@@ -174,6 +174,383 @@ img {
   gap: 10px;
 }
 
+.auth-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auth-btn-login,
+.auth-btn-register {
+  white-space: nowrap;
+}
+
+.user-menu-wrap {
+  position: relative;
+}
+
+.user-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.user-pill-btn:hover {
+  border-color: var(--accent);
+  background: #FFFBF7;
+}
+
+.user-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #D97642, #B45326);
+  color: #FFFFFF;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.user-pill-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-caret {
+  width: 14px;
+  height: 14px;
+  color: var(--ink-muted);
+  transition: transform 0.18s ease;
+}
+
+.user-pill-btn[aria-expanded="true"] .user-caret {
+  transform: rotate(180deg);
+}
+
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 240px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  padding: 8px;
+  z-index: 90;
+  animation: modalPop 0.16s ease;
+}
+
+.user-dropdown-head {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
+.user-dropdown-head strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-dropdown-head span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.user-dropdown-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.user-dropdown-item:hover {
+  background: var(--bg-subtle);
+}
+
+.user-dropdown-item.danger {
+  color: var(--danger);
+}
+
+.user-dropdown-item.danger:hover {
+  background: var(--danger-soft);
+}
+
+/* Auth & Account Modals */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  padding: 4px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.auth-tab {
+  height: 38px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.auth-tab:hover {
+  color: var(--ink-primary);
+}
+
+.auth-tab.active {
+  background: var(--bg-surface);
+  color: var(--accent-hover);
+  box-shadow: 0 2px 8px rgba(34, 24, 18, 0.08);
+}
+
+.auth-error {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  border: 1px solid rgba(201, 59, 59, 0.24);
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field .form-input {
+  padding-right: 58px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  color: var(--accent-hover);
+  background: var(--bg-subtle);
+}
+
+.auth-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  margin: -4px 0 16px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.auth-check-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.auth-switch-text {
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  margin: 14px 0 2px;
+}
+
+.auth-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.auth-link-btn:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.account-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+
+.account-avatar-lg {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #D97642, #B45326);
+  color: #FFFFFF;
+  font-size: 1.25rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.account-profile-info {
+  min-width: 0;
+}
+
+.account-profile-info strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--ink-primary);
+}
+
+.account-profile-info span {
+  display: block;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.account-profile-info small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+.account-orders-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.account-orders-head .option-title {
+  margin-bottom: 0;
+}
+
+.account-order-count {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.account-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+}
+
+.account-order-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.account-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.account-order-top strong {
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+}
+
+.account-order-price {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--accent-hover);
+}
+
+.account-order-meta {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.account-orders-empty {
+  text-align: center;
+  padding: 20px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  color: var(--ink-muted);
+  font-size: 0.83rem;
+}
+
+.account-modal-footer {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+}
+
 /* ============================================================
    VIEW 1: TRANG QUẢNG CÁO (BLENDER 3D PASTEL HERO)
    ============================================================ */
@@ -3185,10 +3562,37 @@ img {
   }
 }
 
+@media (max-width: 1120px) {
+  #siteHeaderOrderBtn {
+    display: none;
+  }
+}
+
 @media (max-width: 560px) {
 
   .hide-xs,
   .sort-control {
+    display: none;
+  }
+
+  .auth-header-actions {
+    gap: 6px;
+  }
+
+  .auth-btn-login,
+  .auth-btn-register {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
+
+  .user-pill-btn {
+    height: 36px;
+    padding: 3px 8px 3px 4px;
+    gap: 5px;
+  }
+
+  .user-pill-name {
     display: none;
   }
 
@@ -3212,5 +3616,11 @@ img {
 
   .drink-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .auth-btn-register {
+    display: none;
   }
 }
