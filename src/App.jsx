@@ -446,7 +446,6 @@ export default function App() {
     const itemsSummary = cart
       .map((item) => `${item.qty}x ${item.name} (${item.size})`)
       .join(', ');
-    const orderCode = String(Date.now()).slice(-6);
     const customerName =
       profile?.full_name ||
       user?.user_metadata?.full_name ||
@@ -455,8 +454,7 @@ export default function App() {
 
     setCheckingOut(true);
     try {
-      const { error } = await supabase.from('orders').insert({
-        order_code: orderCode,
+      const orderPayload = {
         user_id: user ? user.id : null,
         customer_name: customerName,
         total_items: count,
@@ -464,11 +462,26 @@ export default function App() {
         items: cart,
         items_summary: itemsSummary,
         status: 'pending'
-      });
+      };
 
-      if (error) {
-        showToast(`Không thể lưu đơn hàng: ${error.message}`, 'accent');
-        return;
+      let createdCode = '';
+      if (user) {
+        const { data, error } = await supabase
+          .from('orders')
+          .insert(orderPayload)
+          .select('order_code')
+          .single();
+        if (error) {
+          showToast(`Không thể lưu đơn hàng: ${error.message}`, 'accent');
+          return;
+        }
+        createdCode = data?.order_code || '';
+      } else {
+        const { error } = await supabase.from('orders').insert(orderPayload);
+        if (error) {
+          showToast(`Không thể lưu đơn hàng: ${error.message}`, 'accent');
+          return;
+        }
       }
 
       setCart([]);
@@ -476,9 +489,10 @@ export default function App() {
       if (user) {
         fetchUserData(user);
       }
+      const codeLabel = createdCode ? ` #${createdCode}` : '';
       const customerNote = user ? ` cho ${customerName}` : '';
       showToast(
-        `Đặt hàng thành công #${orderCode} (${count} ly • ${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`
+        `Đặt hàng thành công${codeLabel} (${count} ly • ${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`
       );
     } finally {
       setCheckingOut(false);
