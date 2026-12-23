@@ -336,6 +336,94 @@ img {
   margin-bottom: 16px;
 }
 
+.auth-tabs.auth-tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.user-code-badge,
+.account-profile-info .user-code-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  margin-top: 0;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.admin-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.admin-add-row .form-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+}
+
+.admin-add-row .btn {
+  height: 38px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.admin-members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.admin-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+}
+
+.admin-member-info {
+  min-width: 0;
+}
+
+.admin-member-info strong {
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+.admin-member-email {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-top: 3px;
+  word-break: break-word;
+}
+
+.admin-member-action {
+  flex-shrink: 0;
+}
+
+.admin-self-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
 .auth-tab {
   height: 38px;
   border: none;

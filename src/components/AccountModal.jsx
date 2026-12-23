@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { formatDateVi, getUserInitial } from '../data/defaults.js';
 
@@ -12,7 +12,7 @@ export default function AccountModal({
   onToast,
   onLogout
 }) {
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'password'
+  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'password' | 'admins'
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -23,7 +23,33 @@ export default function AccountModal({
   const [showPw, setShowPw] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
 
+  // Admin Management State
+  const [members, setMembers] = useState([]);
+  const [adminUserIds, setAdminUserIds] = useState(new Set());
+  const [loadingMembers, setLoadingMembers] = useState(false);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [busyAdminId, setBusyAdminId] = useState(null);
+
   const [error, setError] = useState('');
+
+  const fetchMembersAndAdmins = useCallback(async () => {
+    if (!isAdmin) return;
+    setLoadingMembers(true);
+    try {
+      const [{ data: profileRows }, { data: adminRows }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, user_code, full_name, email, phone, created_at')
+          .order('user_code', { ascending: true }),
+        supabase.from('admin_users').select('user_id, email, user_code')
+      ]);
+
+      setMembers(Array.isArray(profileRows) ? profileRows : []);
+      setAdminUserIds(new Set((adminRows || []).map((r) => r.user_id)));
+    } finally {
+      setLoadingMembers(false);
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!isOpen || !user) return;
@@ -37,7 +63,14 @@ export default function AccountModal({
     setNewPassword('');
     setConfirmPassword('');
     setShowPw(false);
+    setNewAdminEmail('');
   }, [isOpen, user, profile]);
+
+  useEffect(() => {
+    if (isOpen && isAdmin && activeTab === 'admins') {
+      fetchMembersAndAdmins();
+    }
+  }, [isOpen, isAdmin, activeTab, fetchMembersAndAdmins]);
 
   if (!isOpen || !user) return null;
 
@@ -48,6 +81,7 @@ export default function AccountModal({
     user?.email?.split('@')[0] ||
     'Khách hàng';
   const email = profile?.email || user?.email || '';
+  const userCode = profile?.user_code || '';
   const joinedAt = profile?.created_at || user?.created_at;
 
   const handleSaveProfile = async (e) => {
@@ -76,21 +110,22 @@ export default function AccountModal({
         email
       };
 
-      const { error: dbErr } = await supabase
+      const { data: savedRow, error: dbErr } = await supabase
         .from('profiles')
-        .upsert(updated, { onConflict: 'id' });
+        .upsert(updated, { onConflict: 'id' })
+        .select('*')
+        .single();
 
       if (dbErr) {
         setError(`Không thể lưu thông tin: ${dbErr.message}`);
         return;
       }
 
-      // Sync display name & phone into auth metadata as well
       await supabase.auth.updateUser({
         data: { full_name: cleanName, phone: cleanPhone }
       });
 
-      onProfileSaved({ ...profile, ...updated });
+      onProfileSaved(savedRow || { ...profile, ...updated });
       onToast('Đã cập nhật thông tin tài khoản thành công!');
     } finally {
       setSavingProfile(false);
@@ -127,6 +162,74 @@ export default function AccountModal({
     }
   };
 
+  const grantAdminToMember = async (member) => {
+    setError('');
+    setBusyAdminId(member.id);
+    try {
+      const { error: insErr } = await supabase.from('admin_users').insert({
+        user_id: member.id,
+        email: member.email,
+        user_code: member.user_code || ''
+      });
+      if (insErr) {
+        setError(`Không thể cấp quyền Admin: ${insErr.message}`);
+        return;
+      }
+      setAdminUserIds((prev) => new Set([...prev, member.id]));
+      onToast(`Đã cấp quyền Admin cho ${member.user_code} (${member.email})!`);
+    } finally {
+      setBusyAdminId(null);
+    }
+  };
+
+  const revokeAdminFromMember = async (member) => {
+    if (member.id === user.id) return;
+    if (!window.confirm(`Bạn có chắc muốn gỡ quyền Admin của ${member.email}?`)) return;
+    setError('');
+    setBusyAdminId(member.id);
+    try {
+      const { error: delErr } = await supabase
+        .from('admin_users')
+        .delete()
+        .eq('user_id', member.id);
+      if (delErr) {
+        setError(`Không thể gỡ quyền Admin: ${delErr.message}`);
+        return;
+      }
+      setAdminUserIds((prev) => {
+        const next = new Set(prev);
+        next.delete(member.id);
+        return next;
+      });
+      onToast(`Đã gỡ quyền Admin của ${member.user_code} (${member.email}).`, 'accent');
+    } finally {
+      setBusyAdminId(null);
+    }
+  };
+
+  const handleAddAdminByEmail = async (e) => {
+    e.preventDefault();
+    setError('');
+    const targetEmail = newAdminEmail.trim().toLowerCase();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setError('Vui lòng nhập email hợp lệ.');
+      return;
+    }
+
+    const found = members.find((m) => String(m.email || '').toLowerCase() === targetEmail);
+    if (!found) {
+      setError('Không tìm thấy tài khoản nào với email này. Người đó cần đăng ký tài khoản trên web trước.');
+      return;
+    }
+    if (adminUserIds.has(found.id)) {
+      setError(`Tài khoản ${found.user_code} (${found.email}) đã là Admin rồi.`);
+      return;
+    }
+
+    await grantAdminToMember(found);
+    setNewAdminEmail('');
+  };
+
   return (
     <div
       id="accountModal"
@@ -138,7 +241,7 @@ export default function AccountModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-dialog modal-sm">
+      <div className={`modal-dialog ${isAdmin && activeTab === 'admins' ? 'modal-md' : 'modal-sm'}`}>
         <div className="modal-header">
           <div>
             <h3 id="accountModalTitle" className="modal-title">
@@ -157,6 +260,7 @@ export default function AccountModal({
             <div className="account-profile-info">
               <div className="user-dropdown-name-row">
                 <strong>{displayName}</strong>
+                {userCode && <span className="user-code-badge">{userCode}</span>}
                 {isAdmin && <span className="admin-role-badge">Admin</span>}
               </div>
               <span>{email}</span>
@@ -166,7 +270,10 @@ export default function AccountModal({
             </div>
           </div>
 
-          <div className="auth-tabs" role="tablist">
+          <div
+            className={`auth-tabs ${isAdmin ? 'auth-tabs-3' : ''}`}
+            role="tablist"
+          >
             <button
               type="button"
               role="tab"
@@ -177,7 +284,7 @@ export default function AccountModal({
                 setError('');
               }}
             >
-              Thông tin cá nhân
+              Thông tin
             </button>
             <button
               type="button"
@@ -191,6 +298,20 @@ export default function AccountModal({
             >
               Đổi mật khẩu
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'admins'}
+                className={`auth-tab ${activeTab === 'admins' ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab('admins');
+                  setError('');
+                }}
+              >
+                Quản lý Admin
+              </button>
+            )}
           </div>
 
           {error && (
@@ -201,6 +322,35 @@ export default function AccountModal({
 
           {activeTab === 'profile' ? (
             <form className="auth-form" noValidate onSubmit={handleSaveProfile}>
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="accountCodeInput">
+                    Mã thành viên
+                  </label>
+                  <input
+                    type="text"
+                    id="accountCodeInput"
+                    className="form-input form-input-readonly"
+                    value={userCode || 'Đang tạo...'}
+                    readOnly
+                    disabled
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="accountPhoneInput">
+                    Số điện thoại
+                  </label>
+                  <input
+                    type="tel"
+                    id="accountPhoneInput"
+                    className="form-input"
+                    placeholder="VD: 0901 234 567"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </div>
+              </div>
+
               <div className="form-group">
                 <label className="form-label" htmlFor="accountEmailInput">
                   Email đăng nhập
@@ -231,20 +381,6 @@ export default function AccountModal({
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="accountPhoneInput">
-                  Số điện thoại
-                </label>
-                <input
-                  type="tel"
-                  id="accountPhoneInput"
-                  className="form-input"
-                  placeholder="VD: 0901 234 567"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
                 <label className="form-label" htmlFor="accountAddressInput">
                   Địa chỉ giao hàng mặc định
                 </label>
@@ -266,7 +402,7 @@ export default function AccountModal({
                 {savingProfile ? 'Đang lưu...' : 'Lưu thông tin'}
               </button>
             </form>
-          ) : (
+          ) : activeTab === 'password' ? (
             <form className="auth-form" noValidate onSubmit={handleChangePassword}>
               <div className="form-group">
                 <label className="form-label" htmlFor="accountNewPw">
@@ -317,6 +453,73 @@ export default function AccountModal({
                 {savingPw ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
               </button>
             </form>
+          ) : (
+            <div className="admin-manage-box">
+              <form className="admin-add-row" onSubmit={handleAddAdminByEmail}>
+                <input
+                  type="email"
+                  className="form-input"
+                  placeholder="Nhập email thành viên cần cấp Admin..."
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  required
+                />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(busyAdminId)}>
+                  + Thêm Admin
+                </button>
+              </form>
+
+              <div className="admin-members-list">
+                {loadingMembers ? (
+                  <div className="account-orders-empty">Đang tải danh sách thành viên...</div>
+                ) : members.length === 0 ? (
+                  <div className="account-orders-empty">Chưa có thành viên nào.</div>
+                ) : (
+                  members.map((m) => {
+                    const memberIsAdmin = adminUserIds.has(m.id);
+                    const isSelf = m.id === user.id;
+                    return (
+                      <div key={m.id} className="admin-member-row">
+                        <div className="admin-member-info">
+                          <div className="user-dropdown-name-row">
+                            <span className="user-code-badge">{m.user_code || 'ID---'}</span>
+                            <strong>{m.full_name || m.email}</strong>
+                            {memberIsAdmin && <span className="admin-role-badge">Admin</span>}
+                          </div>
+                          <span className="admin-member-email">
+                            {m.email}
+                            {m.phone ? ` • ${m.phone}` : ''}
+                          </span>
+                        </div>
+                        <div className="admin-member-action">
+                          {isSelf ? (
+                            <span className="admin-self-tag">Bạn</span>
+                          ) : memberIsAdmin ? (
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              disabled={busyAdminId === m.id}
+                              onClick={() => revokeAdminFromMember(m)}
+                            >
+                              Gỡ Admin
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-soft btn-sm"
+                              disabled={busyAdminId === m.id}
+                              onClick={() => grantAdminToMember(m)}
+                            >
+                              Cấp Admin
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           )}
 
           <div className="modal-footer account-modal-footer">
