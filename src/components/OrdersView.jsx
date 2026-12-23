@@ -21,6 +21,12 @@ function getPaymentLabel(method) {
   return 'Tiền mặt khi nhận hàng (COD)';
 }
 
+function getDaysInMonth(year, month) {
+  if (!month) return 31;
+  const y = year ? Number(year) : new Date().getFullYear();
+  return new Date(y, Number(month), 0).getDate();
+}
+
 export default function OrdersView({
   user,
   isAdmin,
@@ -36,11 +42,41 @@ export default function OrdersView({
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
+  const [yearFilter, setYearFilter] = useState('');
+  const [monthFilter, setMonthFilter] = useState('');
+  const [dayFilter, setDayFilter] = useState('');
   const [busyOrderId, setBusyOrderId] = useState(null);
 
-  const filteredOrders = useMemo(() => {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const currentDay = now.getDate();
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  const availableYears = useMemo(() => {
+    const years = new Set([currentYear, currentYear - 1]);
+    orders.forEach((o) => {
+      if (o.created_at) {
+        const y = new Date(o.created_at).getFullYear();
+        if (!Number.isNaN(y)) years.add(y);
+      }
+    });
+    return Array.from(years).sort((a, b) => b - a);
+  }, [orders, currentYear]);
+
+  const maxDays = getDaysInMonth(yearFilter, monthFilter);
+
+  const dateFilteredOrders = useMemo(() => {
     return orders.filter((order) => {
-      if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+      if (yearFilter || monthFilter || dayFilter) {
+        const dt = new Date(order.created_at);
+        if (Number.isNaN(dt.getTime())) return false;
+        if (yearFilter && dt.getFullYear() !== Number(yearFilter)) return false;
+        if (monthFilter && dt.getMonth() + 1 !== Number(monthFilter)) return false;
+        if (dayFilter && dt.getDate() !== Number(dayFilter)) return false;
+      }
       if (searchText.trim()) {
         const q = searchText.trim().toLowerCase();
         const hay = [
@@ -50,7 +86,8 @@ export default function OrdersView({
           order.customer_phone,
           order.delivery_address,
           order.items_summary,
-          order.note
+          order.note,
+          formatDateVi(order.created_at)
         ]
           .filter(Boolean)
           .join(' ')
@@ -59,16 +96,112 @@ export default function OrdersView({
       }
       return true;
     });
-  }, [orders, statusFilter, searchText]);
+  }, [orders, yearFilter, monthFilter, dayFilter, searchText]);
+
+  const filteredOrders = useMemo(() => {
+    if (statusFilter === 'all') return dateFilteredOrders;
+    return dateFilteredOrders.filter((o) => o.status === statusFilter);
+  }, [dateFilteredOrders, statusFilter]);
 
   const adminStats = useMemo(() => {
-    const pendingCount = orders.filter((o) => o.status === 'pending').length;
-    const preparingCount = orders.filter((o) => o.status === 'preparing').length;
-    const revenue = orders
+    const pendingCount = dateFilteredOrders.filter((o) => o.status === 'pending').length;
+    const preparingCount = dateFilteredOrders.filter((o) => o.status === 'preparing').length;
+    const revenue = dateFilteredOrders
       .filter((o) => o.status !== 'cancelled')
       .reduce((sum, o) => sum + (Number(o.total_price) || 0), 0);
-    return { total: orders.length, pendingCount, preparingCount, revenue };
-  }, [orders]);
+    return { total: dateFilteredOrders.length, pendingCount, preparingCount, revenue };
+  }, [dateFilteredOrders]);
+
+  const activeTimeLabel = useMemo(() => {
+    if (dayFilter && monthFilter && yearFilter) {
+      return `${String(dayFilter).padStart(2, '0')}/${String(monthFilter).padStart(2, '0')}/${yearFilter}`;
+    }
+    if (monthFilter && yearFilter) return `Tháng ${monthFilter}/${yearFilter}`;
+    if (yearFilter) return `Năm ${yearFilter}`;
+    if (monthFilter && dayFilter) {
+      return `${String(dayFilter).padStart(2, '0')}/${String(monthFilter).padStart(2, '0')}`;
+    }
+    if (monthFilter) return `Tháng ${monthFilter}`;
+    if (dayFilter) return `Ngày ${dayFilter}`;
+    return '';
+  }, [yearFilter, monthFilter, dayFilter]);
+
+  const activeQuickPreset = useMemo(() => {
+    if (!yearFilter && !monthFilter && !dayFilter) return 'all';
+    if (
+      Number(yearFilter) === currentYear &&
+      Number(monthFilter) === currentMonth &&
+      Number(dayFilter) === currentDay
+    ) {
+      return 'today';
+    }
+    if (
+      Number(yearFilter) === yesterday.getFullYear() &&
+      Number(monthFilter) === yesterday.getMonth() + 1 &&
+      Number(dayFilter) === yesterday.getDate()
+    ) {
+      return 'yesterday';
+    }
+    if (Number(yearFilter) === currentYear && Number(monthFilter) === currentMonth && !dayFilter) {
+      return 'this-month';
+    }
+    if (Number(yearFilter) === currentYear && !monthFilter && !dayFilter) {
+      return 'this-year';
+    }
+    return '';
+  }, [yearFilter, monthFilter, dayFilter, currentYear, currentMonth, currentDay, yesterday]);
+
+  const hasActiveFilters = Boolean(
+    statusFilter !== 'all' || searchText.trim() || yearFilter || monthFilter || dayFilter
+  );
+
+  const applyQuickTime = (preset) => {
+    if (preset === 'all') {
+      setYearFilter('');
+      setMonthFilter('');
+      setDayFilter('');
+    } else if (preset === 'today') {
+      setYearFilter(String(currentYear));
+      setMonthFilter(String(currentMonth));
+      setDayFilter(String(currentDay));
+    } else if (preset === 'yesterday') {
+      setYearFilter(String(yesterday.getFullYear()));
+      setMonthFilter(String(yesterday.getMonth() + 1));
+      setDayFilter(String(yesterday.getDate()));
+    } else if (preset === 'this-month') {
+      setYearFilter(String(currentYear));
+      setMonthFilter(String(currentMonth));
+      setDayFilter('');
+    } else if (preset === 'this-year') {
+      setYearFilter(String(currentYear));
+      setMonthFilter('');
+      setDayFilter('');
+    }
+  };
+
+  const resetAllFilters = () => {
+    setStatusFilter('all');
+    setSearchText('');
+    setYearFilter('');
+    setMonthFilter('');
+    setDayFilter('');
+  };
+
+  const handleMonthChange = (val) => {
+    setMonthFilter(val);
+    const nextMax = getDaysInMonth(yearFilter, val);
+    if (dayFilter && Number(dayFilter) > nextMax) {
+      setDayFilter('');
+    }
+  };
+
+  const handleYearChange = (val) => {
+    setYearFilter(val);
+    const nextMax = getDaysInMonth(val, monthFilter);
+    if (dayFilter && Number(dayFilter) > nextMax) {
+      setDayFilter('');
+    }
+  };
 
   const handleCancelClick = async (order) => {
     if (!window.confirm(`Bạn có chắc muốn hủy Đơn #${order.order_code} không?`)) return;
@@ -160,7 +293,7 @@ export default function OrdersView({
             {isAdmin && (
               <section className="admin-stats-grid" aria-label="Thống kê đơn hàng">
                 <div className="admin-stat-card">
-                  <span>Tổng đơn hàng</span>
+                  <span>{activeTimeLabel ? `Đơn hàng (${activeTimeLabel})` : 'Tổng đơn hàng'}</span>
                   <strong>{adminStats.total}</strong>
                 </div>
                 <div className={`admin-stat-card ${adminStats.pendingCount > 0 ? 'is-alert' : ''}`}>
@@ -172,63 +305,156 @@ export default function OrdersView({
                   <strong>{adminStats.preparingCount}</strong>
                 </div>
                 <div className="admin-stat-card is-revenue">
-                  <span>Doanh thu (không tính hủy)</span>
+                  <span>
+                    {activeTimeLabel ? `Doanh thu (${activeTimeLabel})` : 'Doanh thu (không tính hủy)'}
+                  </span>
                   <strong>{formatVND(adminStats.revenue)}</strong>
                 </div>
               </section>
             )}
 
-            <section className="orders-toolbar">
-              <div className="orders-filter-tabs" role="tablist" aria-label="Lọc theo trạng thái">
-                {FILTER_TABS.map((tab) => {
-                  const count =
-                    tab.id === 'all'
-                      ? orders.length
-                      : orders.filter((o) => o.status === tab.id).length;
-                  return (
+            {/* Redesigned Unified Filter & Date Search Panel */}
+            <section className="orders-filter-panel" aria-label="Bộ lọc và tìm kiếm đơn hàng">
+              {/* Row 1: Search + Year / Month / Day Selects */}
+              <div className="orders-filter-row-main">
+                <div className="orders-search-box">
+                  <svg
+                    className="search-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="M20 20l-3.5-3.5" />
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Tìm mã đơn (#0001), tên khách, SĐT, địa chỉ, tên món..."
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                  />
+                  {searchText && (
                     <button
-                      key={tab.id}
                       type="button"
-                      role="tab"
-                      aria-selected={statusFilter === tab.id}
-                      className={`orders-filter-chip ${statusFilter === tab.id ? 'active' : ''}`}
-                      onClick={() => setStatusFilter(tab.id)}
+                      className="clear-search"
+                      aria-label="Xóa tìm kiếm"
+                      onClick={() => setSearchText('')}
                     >
-                      <span>{tab.label}</span>
-                      <span className="orders-chip-count">{count}</span>
+                      &times;
                     </button>
-                  );
-                })}
+                  )}
+                </div>
+
+                <div className="orders-date-selects" aria-label="Lọc theo năm, tháng, ngày">
+                  <select
+                    className="orders-date-select"
+                    aria-label="Lọc theo năm"
+                    value={yearFilter}
+                    onChange={(e) => handleYearChange(e.target.value)}
+                  >
+                    <option value="">Tất cả năm</option>
+                    {availableYears.map((y) => (
+                      <option key={y} value={String(y)}>
+                        Năm {y}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="orders-date-select"
+                    aria-label="Lọc theo tháng"
+                    value={monthFilter}
+                    onChange={(e) => handleMonthChange(e.target.value)}
+                  >
+                    <option value="">Tất cả tháng</option>
+                    {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                      <option key={m} value={String(m)}>
+                        Tháng {m}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="orders-date-select"
+                    aria-label="Lọc theo ngày"
+                    value={dayFilter}
+                    onChange={(e) => setDayFilter(e.target.value)}
+                  >
+                    <option value="">Tất cả ngày</option>
+                    {Array.from({ length: maxDays }, (_, idx) => idx + 1).map((d) => (
+                      <option key={d} value={String(d)}>
+                        Ngày {String(d).padStart(2, '0')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div className="orders-search-box">
-                <svg
-                  className="search-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="M20 20l-3.5-3.5" />
-                </svg>
-                <input
-                  type="text"
-                  placeholder="Tìm mã đơn (#0001), địa chỉ, tên món..."
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                />
-                {searchText && (
-                  <button
-                    type="button"
-                    className="clear-search"
-                    aria-label="Xóa tìm kiếm"
-                    onClick={() => setSearchText('')}
-                  >
-                    &times;
-                  </button>
-                )}
+              {/* Row 2: Quick Time Presets */}
+              <div className="orders-quick-time-row">
+                <span className="orders-quick-label">📅 Lọc nhanh:</span>
+                <div className="orders-quick-chips">
+                  {[
+                    { id: 'all', label: 'Tất cả thời gian' },
+                    { id: 'today', label: 'Hôm nay' },
+                    { id: 'yesterday', label: 'Hôm qua' },
+                    { id: 'this-month', label: 'Tháng này' },
+                    { id: 'this-year', label: 'Năm nay' }
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`orders-time-chip ${activeQuickPreset === item.id ? 'active' : ''}`}
+                      onClick={() => applyQuickTime(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="orders-filter-divider" />
+
+              {/* Row 3: Status Tabs + Result Count & Clear Button */}
+              <div className="orders-status-row">
+                <div className="orders-filter-tabs" role="tablist" aria-label="Lọc theo trạng thái">
+                  {FILTER_TABS.map((tab) => {
+                    const count =
+                      tab.id === 'all'
+                        ? dateFilteredOrders.length
+                        : dateFilteredOrders.filter((o) => o.status === tab.id).length;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === tab.id}
+                        className={`orders-filter-chip ${statusFilter === tab.id ? 'active' : ''}`}
+                        onClick={() => setStatusFilter(tab.id)}
+                      >
+                        <span>{tab.label}</span>
+                        <span className="orders-chip-count">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="orders-filter-meta">
+                  <span className="orders-result-label">
+                    Hiển thị <strong>{filteredOrders.length}</strong> / {orders.length} đơn
+                  </span>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="orders-reset-btn"
+                      onClick={resetAllFilters}
+                    >
+                      Xóa bộ lọc
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -249,7 +475,7 @@ export default function OrdersView({
                 <p>
                   {orders.length === 0
                     ? 'Hãy chọn món nước yêu thích từ thực đơn để đặt đơn đầu tiên nhé!'
-                    : 'Thử đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm.'}
+                    : 'Thử đổi ngày/tháng/năm, trạng thái hoặc từ khóa tìm kiếm.'}
                 </p>
                 <button
                   type="button"
@@ -258,8 +484,7 @@ export default function OrdersView({
                     if (orders.length === 0) {
                       onGoMenu();
                     } else {
-                      setStatusFilter('all');
-                      setSearchText('');
+                      resetAllFilters();
                     }
                   }}
                 >

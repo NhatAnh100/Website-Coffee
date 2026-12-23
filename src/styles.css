@@ -686,13 +686,135 @@ img {
   flex-wrap: wrap;
 }
 
-.orders-toolbar {
+.orders-filter-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.orders-filter-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.orders-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.orders-search-box input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 36px 0 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  font-size: 0.88rem;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.orders-search-box input:focus {
+  outline: none;
+  background: var(--bg-surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+
+.orders-date-selects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(118px, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.orders-date-select {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.orders-date-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+
+.orders-quick-time-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.orders-quick-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.orders-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.orders-time-chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.orders-time-chip:hover {
+  border-color: rgba(196, 99, 52, 0.35);
+  color: var(--ink-primary);
+}
+
+.orders-time-chip.active {
+  background: var(--accent-soft);
+  border-color: rgba(196, 99, 52, 0.38);
+  color: var(--accent-hover);
+  font-weight: 700;
+}
+
+.orders-filter-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.orders-status-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 22px;
 }
 
 .orders-filter-tabs {
@@ -743,29 +865,36 @@ img {
   color: #FFFFFF;
 }
 
-.orders-search-box {
-  position: relative;
+.orders-filter-meta {
   display: flex;
   align-items: center;
-  width: min(320px, 100%);
-  min-width: 0;
+  gap: 10px;
+  margin-left: auto;
 }
 
-.orders-search-box input {
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  padding: 0 34px 0 40px;
+.orders-result-label {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.orders-result-label strong {
+  color: var(--ink-primary);
+}
+
+.orders-reset-btn {
+  border: none;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 10px;
   border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  font-size: 0.86rem;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
 }
 
-.orders-search-box input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-ring);
+.orders-reset-btn:hover {
+  opacity: 0.85;
 }
 
 .orders-guest-card,
@@ -4270,8 +4399,32 @@ img {
     text-align: left;
   }
 
+  .orders-filter-panel {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
   .orders-search-box {
+    flex: 1 1 100%;
     width: 100%;
+  }
+
+  .orders-date-selects {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .orders-date-select {
+    height: 38px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+
+  .orders-filter-meta {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
   }
 
   .admin-stats-grid {
