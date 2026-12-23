@@ -214,14 +214,14 @@ export default function HomeView({
                   className="home-cat-card"
                   onClick={() => onSelectCategory(cat.id)}
                 >
-                  <span className="home-cat-icon" aria-hidden="true">
-                    {cat.icon || '🧋'}
-                  </span>
-                  <div className="home-cat-info">
-                    <strong>{cat.name}</strong>
-                    <span>{cat.desc || 'Danh mục nước uống chọn lọc'}</span>
+                  <div className="home-cat-top">
+                    <span className="home-cat-icon" aria-hidden="true">
+                      {cat.icon || '🧋'}
+                    </span>
+                    <span className="home-cat-count">{count} món</span>
                   </div>
-                  <span className="home-cat-count">{count} món</span>
+                  <h3>{cat.name}</h3>
+                  <p>{cat.desc || 'Danh mục nước uống chọn lọc'}</p>
                 </button>
               );
             })}

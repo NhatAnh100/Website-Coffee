@@ -108,18 +108,20 @@ export default function MenuView({
             <nav id="categoryList" className="category-list" aria-label="Danh sách loại đồ uống">
               <button
                 type="button"
-                className={`category-btn ${activeCategoryId === 'all' ? 'active' : ''}`}
+                className={`category-item ${activeCategoryId === 'all' ? 'active' : ''}`}
                 onClick={() => {
                   onSelectCategory('all');
                   setEditingPriceDrinkId(null);
                   onCloseMobileSidebar();
                 }}
               >
-                <span className="cat-icon" aria-hidden="true">
-                  🍹
+                <span className="category-item-left">
+                  <span className="category-icon" aria-hidden="true">
+                    🍹
+                  </span>
+                  <span className="category-name">Tất cả đồ uống</span>
                 </span>
-                <span className="cat-name">Tất cả đồ uống</span>
-                <span className="cat-count">{drinks.length}</span>
+                <span className="category-count">{drinks.length}</span>
               </button>
 
               {categories.map((cat) => {
@@ -128,18 +130,20 @@ export default function MenuView({
                   <button
                     key={cat.id}
                     type="button"
-                    className={`category-btn ${activeCategoryId === cat.id ? 'active' : ''}`}
+                    className={`category-item ${activeCategoryId === cat.id ? 'active' : ''}`}
                     onClick={() => {
                       onSelectCategory(cat.id);
                       setEditingPriceDrinkId(null);
                       onCloseMobileSidebar();
                     }}
                   >
-                    <span className="cat-icon" aria-hidden="true">
-                      {cat.icon || '🧋'}
+                    <span className="category-item-left">
+                      <span className="category-icon" aria-hidden="true">
+                        {cat.icon || '🧋'}
+                      </span>
+                      <span className="category-name">{cat.name}</span>
                     </span>
-                    <span className="cat-name">{cat.name}</span>
-                    <span className="cat-count">{count}</span>
+                    <span className="category-count">{count}</span>
                   </button>
                 );
               })}
