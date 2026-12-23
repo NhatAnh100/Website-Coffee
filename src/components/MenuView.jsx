@@ -4,6 +4,7 @@ import { formatVND, getBadgeClass } from '../data/defaults.js';
 
 export default function MenuView({
   isActive,
+  isAdmin,
   categories,
   drinks,
   activeCategoryId,
@@ -91,18 +92,20 @@ export default function MenuView({
           <div className="sidebar-section">
             <div className="sidebar-section-header">
               <span className="sidebar-label">Phân loại nước uống</span>
-              <button
-                id="openAddCategoryBtn"
-                className="mini-add-btn"
-                title="Thêm loại nước mới"
-                aria-label="Thêm loại nước mới"
-                onClick={onOpenAddCategory}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                <span>Thêm loại</span>
-              </button>
+              {isAdmin && (
+                <button
+                  id="openAddCategoryBtn"
+                  className="mini-add-btn"
+                  title="Thêm loại nước mới"
+                  aria-label="Thêm loại nước mới"
+                  onClick={onOpenAddCategory}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  <span>Thêm loại</span>
+                </button>
+              )}
             </div>
 
             <nav id="categoryList" className="category-list" aria-label="Danh sách loại đồ uống">
@@ -150,20 +153,24 @@ export default function MenuView({
             </nav>
           </div>
 
-          <div className="sidebar-divider" />
+          {isAdmin && (
+            <>
+              <div className="sidebar-divider" />
 
-          <div className="sidebar-footer">
-            <button
-              id="sidebarAddDrinkBtn"
-              className="btn btn-primary btn-block"
-              onClick={onOpenAddDrink}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              <span>Thêm nước uống</span>
-            </button>
-          </div>
+              <div className="sidebar-footer">
+                <button
+                  id="sidebarAddDrinkBtn"
+                  className="btn btn-primary btn-block"
+                  onClick={onOpenAddDrink}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  <span>Thêm nước uống</span>
+                </button>
+              </div>
+            </>
+          )}
         </aside>
 
         <div className="main-wrapper">
@@ -223,35 +230,39 @@ export default function MenuView({
                 </select>
               </div>
 
-              <button
-                id="headerQuickPriceBtn"
-                className={`btn btn-outline ${quickPriceMode ? 'active' : ''}`}
-                title="Bật/tắt chế độ sửa giá trực tiếp"
-                onClick={() => {
-                  setEditingPriceDrinkId(null);
-                  onToggleQuickPrice(!quickPriceMode);
-                }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                </svg>
-                <span className="hide-sm">Sửa giá</span>
-              </button>
+              {isAdmin && (
+                <>
+                  <button
+                    id="headerQuickPriceBtn"
+                    className={`btn btn-outline ${quickPriceMode ? 'active' : ''}`}
+                    title="Bật/tắt chế độ sửa giá trực tiếp"
+                    onClick={() => {
+                      setEditingPriceDrinkId(null);
+                      onToggleQuickPrice(!quickPriceMode);
+                    }}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                    <span className="hide-sm">Sửa giá</span>
+                  </button>
 
-              <button id="headerAddDrinkBtn" className="btn btn-primary" onClick={onOpenAddDrink}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                <span className="hide-xs">Thêm nước uống</span>
-              </button>
+                  <button id="headerAddDrinkBtn" className="btn btn-primary" onClick={onOpenAddDrink}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span className="hide-xs">Thêm nước uống</span>
+                  </button>
+                </>
+              )}
             </div>
           </header>
 
@@ -263,7 +274,7 @@ export default function MenuView({
               onOrderDrink={onOrderDrink}
             />
 
-            {quickPriceMode && (
+            {isAdmin && quickPriceMode && (
               <section id="bulkPriceBar" className="bulk-price-bar" aria-label="Công cụ chỉnh giá hàng loạt">
                 <div className="bulk-info">
                   <span className="bulk-badge">Chế độ chỉnh sửa giá</span>
@@ -354,9 +365,11 @@ export default function MenuView({
                   >
                     Xem tất cả món
                   </button>
-                  <button id="emptyAddBtn" className="btn btn-primary" onClick={onOpenAddDrink}>
-                    + Thêm nước uống
-                  </button>
+                  {isAdmin && (
+                    <button id="emptyAddBtn" className="btn btn-primary" onClick={onOpenAddDrink}>
+                      + Thêm nước uống
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -389,45 +402,47 @@ export default function MenuView({
                             {drink.badge}
                           </span>
                         )}
-                        <div className="drink-card-actions">
-                          <button
-                            type="button"
-                            className="card-icon-btn"
-                            title="Chỉnh sửa thông tin & giảm giá"
-                            onClick={() => onOpenEditDrink(drink.id)}
-                          >
-                            <svg
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
+                        {isAdmin && (
+                          <div className="drink-card-actions">
+                            <button
+                              type="button"
+                              className="card-icon-btn"
+                              title="Chỉnh sửa thông tin & giảm giá"
+                              onClick={() => onOpenEditDrink(drink.id)}
                             >
-                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                            </svg>
-                          </button>
-                          <button
-                            type="button"
-                            className="card-icon-btn danger"
-                            title="Xóa món"
-                            onClick={() => onDeleteDrink(drink.id)}
-                          >
-                            <svg
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              className="card-icon-btn danger"
+                              title="Xóa món"
+                              onClick={() => onDeleteDrink(drink.id)}
                             >
-                              <polyline points="3 6 5 6 21 6" />
-                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                              <path d="M10 11v6M14 11v6" />
-                            </svg>
-                          </button>
-                        </div>
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                <path d="M10 11v6M14 11v6" />
+                              </svg>
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="drink-body">
@@ -437,7 +452,7 @@ export default function MenuView({
                           {drink.desc || 'Hương vị thơm ngon, pha chế tươi mới theo yêu cầu.'}
                         </p>
 
-                        {isEditingPrice ? (
+                        {isAdmin && isEditingPrice ? (
                           <div className="drink-footer is-editing">
                             <div className="inline-price-editor">
                               <div className="inline-price-input-row">
@@ -498,9 +513,9 @@ export default function MenuView({
                           <div className="drink-footer">
                             <div
                               className="drink-price-col"
-                              title={quickPriceMode ? 'Bấm để chỉnh sửa giá nhanh' : undefined}
+                              title={isAdmin && quickPriceMode ? 'Bấm để chỉnh sửa giá nhanh' : undefined}
                               onClick={() => {
-                                if (quickPriceMode) startInlineEdit(drink);
+                                if (isAdmin && quickPriceMode) startInlineEdit(drink);
                               }}
                             >
                               <span className={`price-current ${hasOldPrice ? 'is-sale' : ''}`}>

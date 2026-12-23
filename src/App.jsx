@@ -59,6 +59,7 @@ export default function App() {
   // Supabase Auth & Account State
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [highlightOrderId, setHighlightOrderId] = useState(null);
@@ -135,19 +136,26 @@ export default function App() {
     }
   }, []);
 
-  // Fetch user profile & orders from Supabase
+  // Fetch user profile, admin role & orders from Supabase
   const fetchUserData = useCallback(async (authUser) => {
     if (!authUser) {
       setProfile(null);
+      setIsAdmin(false);
+      setQuickPriceMode(false);
       setOrders([]);
       return;
     }
 
-    const { data: prof } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', authUser.id)
-      .maybeSingle();
+    const [{ data: prof }, { data: adminRow }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
+      supabase.from('admin_users').select('user_id').eq('user_id', authUser.id).maybeSingle()
+    ]);
+
+    const adminFlag = Boolean(adminRow);
+    setIsAdmin(adminFlag);
+    if (!adminFlag) {
+      setQuickPriceMode(false);
+    }
 
     if (prof) {
       setProfile(prof);
@@ -165,12 +173,17 @@ export default function App() {
     }
 
     setLoadingOrders(true);
-    const { data: orderRows } = await supabase
+    let ordersQuery = supabase
       .from('orders')
       .select('*')
-      .eq('user_id', authUser.id)
       .order('created_at', { ascending: false })
-      .limit(20);
+      .limit(adminFlag ? 100 : 30);
+
+    if (!adminFlag) {
+      ordersQuery = ordersQuery.eq('user_id', authUser.id);
+    }
+
+    const { data: orderRows } = await ordersQuery;
     setOrders(Array.isArray(orderRows) ? orderRows : []);
     setLoadingOrders(false);
   }, []);
@@ -241,9 +254,13 @@ export default function App() {
   };
 
   const requireAuthForAdmin = (actionLabel) => {
-    if (user) return true;
-    showToast(`Vui lòng đăng nhập để ${actionLabel} lên hệ thống.`, 'accent');
-    setAuthModalState({ open: true, mode: 'login' });
+    if (user && isAdmin) return true;
+    if (!user) {
+      showToast(`Vui lòng đăng nhập bằng tài khoản Admin để ${actionLabel}.`, 'accent');
+      setAuthModalState({ open: true, mode: 'login' });
+      return false;
+    }
+    showToast(`Chỉ tài khoản Quản trị viên (Admin) mới có quyền ${actionLabel}.`, 'accent');
     return false;
   };
 
@@ -538,11 +555,11 @@ export default function App() {
 
   const handleCancelOrder = async (orderId, orderCode) => {
     if (!user) return;
-    const { error } = await supabase
-      .from('orders')
-      .update({ status: 'cancelled' })
-      .eq('id', orderId)
-      .eq('user_id', user.id);
+    let query = supabase.from('orders').update({ status: 'cancelled' }).eq('id', orderId);
+    if (!isAdmin) {
+      query = query.eq('user_id', user.id);
+    }
+    const { error } = await query;
 
     if (error) {
       showToast(`Không thể hủy đơn: ${error.message}`, 'accent');
@@ -553,6 +570,24 @@ export default function App() {
       prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o))
     );
     showToast(`Đã hủy Đơn #${orderCode}.`, 'accent');
+  };
+
+  const handleAdminUpdateOrderStatus = async (orderId, orderCode, nextStatus, statusLabel) => {
+    if (!requireAuthForAdmin('duyệt trạng thái đơn hàng')) return;
+    const { error } = await supabase
+      .from('orders')
+      .update({ status: nextStatus })
+      .eq('id', orderId);
+
+    if (error) {
+      showToast(`Không thể cập nhật trạng thái: ${error.message}`, 'accent');
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+    );
+    showToast(`Đơn #${orderCode} đã chuyển sang "${statusLabel}"!`);
   };
 
   const handleReorder = (items, orderCode) => {
@@ -624,6 +659,7 @@ export default function App() {
         onOpenCart={() => setCartOpen(true)}
         user={user}
         profile={profile}
+        isAdmin={isAdmin}
         onOpenAuth={(mode) => setAuthModalState({ open: true, mode })}
         onOpenAccount={() => {
           if (user) fetchUserData(user);
@@ -644,6 +680,7 @@ export default function App() {
       ) : currentView === 'orders' ? (
         <OrdersView
           user={user}
+          isAdmin={isAdmin}
           orders={orders}
           loadingOrders={loadingOrders}
           highlightOrderId={highlightOrderId}
@@ -652,10 +689,12 @@ export default function App() {
           onRefreshOrders={() => user && fetchUserData(user)}
           onReorder={handleReorder}
           onCancelOrder={handleCancelOrder}
+          onAdminUpdateStatus={handleAdminUpdateOrderStatus}
         />
       ) : (
         <MenuView
           isActive={currentView === 'menu'}
+          isAdmin={isAdmin}
           categories={categories}
           drinks={drinks}
           activeCategoryId={activeCategoryId}
@@ -740,6 +779,7 @@ export default function App() {
         isOpen={accountModalOpen}
         user={user}
         profile={profile}
+        isAdmin={isAdmin}
         orders={orders}
         loadingOrders={loadingOrders}
         onClose={() => setAccountModalOpen(false)}

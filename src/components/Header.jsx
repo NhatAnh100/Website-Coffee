@@ -9,6 +9,7 @@ export default function Header({
   onOpenCart,
   user,
   profile,
+  isAdmin,
   onOpenAuth,
   onOpenAccount,
   onLogout
@@ -157,7 +158,10 @@ export default function Header({
               {dropdownOpen && (
                 <div className="user-dropdown" role="menu">
                   <div className="user-dropdown-head">
-                    <strong>{displayName}</strong>
+                    <div className="user-dropdown-name-row">
+                      <strong>{displayName}</strong>
+                      {isAdmin && <span className="admin-role-badge">Admin</span>}
+                    </div>
                     <span>{contactText}</span>
                   </div>
                   <button

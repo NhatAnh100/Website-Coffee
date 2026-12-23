@@ -745,6 +745,8 @@ img {
 
 .orders-search-box {
   position: relative;
+  display: flex;
+  align-items: center;
   width: min(320px, 100%);
   min-width: 0;
 }
@@ -1039,6 +1041,99 @@ img {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-dropdown-name-row,
+.orders-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #D97642, #A94F24);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.admin-stat-card span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.admin-stat-card strong {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.admin-stat-card.is-alert {
+  border-color: rgba(196, 99, 52, 0.35);
+  background: #FFF9F3;
+}
+
+.admin-stat-card.is-alert strong {
+  color: var(--accent-hover);
+}
+
+.admin-stat-card.is-revenue strong {
+  color: var(--matcha);
+}
+
+.btn-matcha {
+  background: var(--matcha);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(74, 114, 83, 0.28);
+}
+
+.btn-matcha:hover {
+  background: #3B5D43;
+  transform: translateY(-1px);
+}
+
+.admin-status-select {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-status-select:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 .account-order-top {
@@ -4177,6 +4272,11 @@ img {
 
   .orders-search-box {
     width: 100%;
+  }
+
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .brand-mark {

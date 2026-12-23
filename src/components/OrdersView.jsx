@@ -25,6 +25,7 @@ function getPaymentLabel(method) {
 
 export default function OrdersView({
   user,
+  isAdmin,
   orders,
   loadingOrders,
   highlightOrderId,
@@ -32,11 +33,12 @@ export default function OrdersView({
   onGoMenu,
   onRefreshOrders,
   onReorder,
-  onCancelOrder
+  onCancelOrder,
+  onAdminUpdateStatus
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
-  const [cancellingId, setCancellingId] = useState(null);
+  const [busyOrderId, setBusyOrderId] = useState(null);
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -61,13 +63,35 @@ export default function OrdersView({
     });
   }, [orders, statusFilter, searchText]);
 
+  const adminStats = useMemo(() => {
+    const pendingCount = orders.filter((o) => o.status === 'pending').length;
+    const activeCount = orders.filter(
+      (o) => o.status === 'preparing' || o.status === 'delivering'
+    ).length;
+    const revenue = orders
+      .filter((o) => o.status !== 'cancelled')
+      .reduce((sum, o) => sum + (Number(o.total_price) || 0), 0);
+    return { total: orders.length, pendingCount, activeCount, revenue };
+  }, [orders]);
+
   const handleCancelClick = async (order) => {
     if (!window.confirm(`Bạn có chắc muốn hủy Đơn #${order.order_code} không?`)) return;
-    setCancellingId(order.id);
+    setBusyOrderId(order.id);
     try {
       await onCancelOrder(order.id, order.order_code);
     } finally {
-      setCancellingId(null);
+      setBusyOrderId(null);
+    }
+  };
+
+  const handleStatusChange = async (order, nextStatus) => {
+    if (!onAdminUpdateStatus || order.status === nextStatus) return;
+    const meta = STATUS_META[nextStatus] || STATUS_META.pending;
+    setBusyOrderId(order.id);
+    try {
+      await onAdminUpdateStatus(order.id, order.order_code, nextStatus, meta.label);
+    } finally {
+      setBusyOrderId(null);
     }
   };
 
@@ -76,10 +100,19 @@ export default function OrdersView({
       <div className="orders-container">
         <section className="orders-page-head">
           <div>
-            <span className="section-kicker">Theo dõi &amp; Chi tiết giao hàng</span>
-            <h1 className="orders-page-title">Danh sách đơn hàng</h1>
+            <div className="orders-kicker-row">
+              <span className="section-kicker">
+                {isAdmin ? 'Bảng quản trị chủ quán' : 'Theo dõi & Chi tiết giao hàng'}
+              </span>
+              {isAdmin && <span className="admin-role-badge">👑 Admin</span>}
+            </div>
+            <h1 className="orders-page-title">
+              {isAdmin ? 'Quản lý tất cả đơn hàng' : 'Danh sách đơn hàng'}
+            </h1>
             <p className="orders-page-sub">
-              Xem địa chỉ giao hàng, số điện thoại, trạng thái và chi tiết từng ly nước bạn đã đặt.
+              {isAdmin
+                ? 'Xem tất cả đơn đặt nước từ khách hàng, duyệt xác nhận pha chế, giao hàng và theo dõi doanh thu.'
+                : 'Xem địa chỉ giao hàng, số điện thoại, trạng thái và chi tiết từng ly nước bạn đã đặt.'}
             </p>
           </div>
           <div className="orders-head-actions">
@@ -128,6 +161,27 @@ export default function OrdersView({
           </section>
         ) : (
           <>
+            {isAdmin && (
+              <section className="admin-stats-grid" aria-label="Thống kê đơn hàng">
+                <div className="admin-stat-card">
+                  <span>Tổng đơn hàng</span>
+                  <strong>{adminStats.total}</strong>
+                </div>
+                <div className={`admin-stat-card ${adminStats.pendingCount > 0 ? 'is-alert' : ''}`}>
+                  <span>Chờ xác nhận</span>
+                  <strong>{adminStats.pendingCount}</strong>
+                </div>
+                <div className="admin-stat-card">
+                  <span>Đang pha / Đang giao</span>
+                  <strong>{adminStats.activeCount}</strong>
+                </div>
+                <div className="admin-stat-card is-revenue">
+                  <span>Doanh thu (không tính hủy)</span>
+                  <strong>{formatVND(adminStats.revenue)}</strong>
+                </div>
+              </section>
+            )}
+
             <section className="orders-toolbar">
               <div className="orders-filter-tabs" role="tablist" aria-label="Lọc theo trạng thái">
                 {FILTER_TABS.map((tab) => {
@@ -348,24 +402,74 @@ export default function OrdersView({
                           <span>🏪 Giao từ: Hà Phương Tea • 128 Nguyễn Huệ, Quận 1, TP.HCM</span>
                         </div>
                         <div className="order-card-actions">
-                          {order.status === 'pending' && (
-                            <button
-                              type="button"
-                              className="btn btn-danger-ghost btn-sm"
-                              disabled={cancellingId === order.id}
-                              onClick={() => handleCancelClick(order)}
-                            >
-                              {cancellingId === order.id ? 'Đang hủy...' : 'Hủy đơn'}
-                            </button>
-                          )}
-                          {items.length > 0 && (
-                            <button
-                              type="button"
-                              className="btn btn-soft btn-sm"
-                              onClick={() => onReorder(items, order.order_code)}
-                            >
-                              Đặt lại đơn này
-                            </button>
+                          {isAdmin ? (
+                            <>
+                              {order.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={busyOrderId === order.id}
+                                  onClick={() => handleStatusChange(order, 'preparing')}
+                                >
+                                  ✓ Xác nhận &amp; Pha chế
+                                </button>
+                              )}
+                              {order.status === 'preparing' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={busyOrderId === order.id}
+                                  onClick={() => handleStatusChange(order, 'delivering')}
+                                >
+                                  🛵 Giao cho shipper
+                                </button>
+                              )}
+                              {order.status === 'delivering' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-matcha btn-sm"
+                                  disabled={busyOrderId === order.id}
+                                  onClick={() => handleStatusChange(order, 'completed')}
+                                >
+                                  ✓ Hoàn thành đơn
+                                </button>
+                              )}
+                              <select
+                                className="admin-status-select"
+                                aria-label={`Đổi trạng thái Đơn #${order.order_code}`}
+                                value={order.status}
+                                disabled={busyOrderId === order.id}
+                                onChange={(e) => handleStatusChange(order, e.target.value)}
+                              >
+                                <option value="pending">Chờ xác nhận</option>
+                                <option value="preparing">Đang pha chế</option>
+                                <option value="delivering">Đang giao hàng</option>
+                                <option value="completed">Hoàn thành</option>
+                                <option value="cancelled">Đã hủy</option>
+                              </select>
+                            </>
+                          ) : (
+                            <>
+                              {order.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-danger-ghost btn-sm"
+                                  disabled={busyOrderId === order.id}
+                                  onClick={() => handleCancelClick(order)}
+                                >
+                                  {busyOrderId === order.id ? 'Đang hủy...' : 'Hủy đơn'}
+                                </button>
+                              )}
+                              {items.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-soft btn-sm"
+                                  onClick={() => onReorder(items, order.order_code)}
+                                >
+                                  Đặt lại đơn này
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>

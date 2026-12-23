@@ -5,6 +5,7 @@ export default function AccountModal({
   isOpen,
   user,
   profile,
+  isAdmin,
   orders,
   loadingOrders,
   onClose,
@@ -51,7 +52,10 @@ export default function AccountModal({
           <div className="account-profile-card">
             <div className="account-avatar-lg">{getUserInitial(displayName)}</div>
             <div className="account-profile-info">
-              <strong>{displayName}</strong>
+              <div className="user-dropdown-name-row">
+                <strong>{displayName}</strong>
+                {isAdmin && <span className="admin-role-badge">Admin</span>}
+              </div>
               <span>{contact}</span>
               {phone && <span>SĐT: {phone}</span>}
               {address && <span>Địa chỉ: {address}</span>}
