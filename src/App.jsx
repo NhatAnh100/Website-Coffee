@@ -177,7 +177,7 @@ export default function App() {
       .from('orders')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(adminFlag ? 100 : 30);
+      .limit(adminFlag ? 500 : 100);
 
     if (!adminFlag) {
       ordersQuery = ordersQuery.eq('user_id', authUser.id);

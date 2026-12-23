@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDateVi, formatVND } from '../data/defaults.js';
 
 const STATUS_META = {
@@ -45,7 +45,10 @@ export default function OrdersView({
   const [yearFilter, setYearFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
   const [dayFilter, setDayFilter] = useState('');
+  const [pageSize, setPageSize] = useState(10); // 10 | 20 | 'all'
+  const [currentPage, setCurrentPage] = useState(1);
   const [busyOrderId, setBusyOrderId] = useState(null);
+  const listTopRef = useRef(null);
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -102,6 +105,50 @@ export default function OrdersView({
     if (statusFilter === 'all') return dateFilteredOrders;
     return dateFilteredOrders.filter((o) => o.status === statusFilter);
   }, [dateFilteredOrders, statusFilter]);
+
+  const totalFiltered = filteredOrders.length;
+  const totalPages =
+    pageSize === 'all' ? 1 : Math.max(1, Math.ceil(totalFiltered / Number(pageSize)));
+  const safePage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, searchText, yearFilter, monthFilter, dayFilter, pageSize]);
+
+  const paginatedOrders = useMemo(() => {
+    if (pageSize === 'all') return filteredOrders;
+    const size = Number(pageSize);
+    const start = (safePage - 1) * size;
+    return filteredOrders.slice(start, start + size);
+  }, [filteredOrders, pageSize, safePage]);
+
+  const rangeStart = totalFiltered === 0 ? 0 : pageSize === 'all' ? 1 : (safePage - 1) * Number(pageSize) + 1;
+  const rangeEnd =
+    totalFiltered === 0
+      ? 0
+      : pageSize === 'all'
+        ? totalFiltered
+        : Math.min(safePage * Number(pageSize), totalFiltered);
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    if (safePage > 3) pages.push('...');
+    for (let p = Math.max(2, safePage - 1); p <= Math.min(totalPages - 1, safePage + 1); p += 1) {
+      pages.push(p);
+    }
+    if (safePage < totalPages - 2) pages.push('...');
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safePage]);
+
+  const goToPage = (page) => {
+    const target = Math.max(1, Math.min(totalPages, page));
+    setCurrentPage(target);
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const adminStats = useMemo(() => {
     const pendingCount = dateFilteredOrders.filter((o) => o.status === 'pending').length;
@@ -314,7 +361,7 @@ export default function OrdersView({
             )}
 
             {/* Redesigned Unified Filter & Date Search Panel */}
-            <section className="orders-filter-panel" aria-label="Bộ lọc và tìm kiếm đơn hàng">
+            <section ref={listTopRef} className="orders-filter-panel" aria-label="Bộ lọc và tìm kiếm đơn hàng">
               {/* Row 1: Search + Year / Month / Day Selects */}
               <div className="orders-filter-row-main">
                 <div className="orders-search-box">
@@ -443,7 +490,7 @@ export default function OrdersView({
 
                 <div className="orders-filter-meta">
                   <span className="orders-result-label">
-                    Hiển thị <strong>{filteredOrders.length}</strong> / {orders.length} đơn
+                    Hiển thị <strong>{rangeStart}–{rangeEnd}</strong> / {totalFiltered} đơn
                   </span>
                   {hasActiveFilters && (
                     <button
@@ -493,7 +540,7 @@ export default function OrdersView({
               </div>
             ) : (
               <section className="orders-list" aria-live="polite">
-                {filteredOrders.map((order) => {
+                {paginatedOrders.map((order) => {
                   const statusInfo = STATUS_META[order.status] || STATUS_META.pending;
                   const items = Array.isArray(order.items) ? order.items : [];
                   const isHighlighted = highlightOrderId && highlightOrderId === order.id;
@@ -687,6 +734,74 @@ export default function OrdersView({
                   );
                 })}
               </section>
+            )}
+
+            {totalFiltered > 0 && (
+              <nav className="orders-pagination" aria-label="Phân trang danh sách đơn hàng">
+                <div className="orders-pagination-left">
+                  <span className="orders-page-info">
+                    Đang xem <strong>{rangeStart}–{rangeEnd}</strong> trong{' '}
+                    <strong>{totalFiltered}</strong> đơn
+                  </span>
+                  <div className="orders-pagesize-group" role="group" aria-label="Số đơn mỗi trang">
+                    <span className="orders-pagesize-label">Mỗi trang:</span>
+                    {[
+                      { value: 10, label: '10' },
+                      { value: 20, label: '20' },
+                      { value: 'all', label: 'Tất cả' }
+                    ].map((opt) => (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        className={`orders-pagesize-btn ${pageSize === opt.value ? 'active' : ''}`}
+                        onClick={() => setPageSize(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {pageSize !== 'all' && totalPages > 1 && (
+                  <div className="orders-page-controls">
+                    <button
+                      type="button"
+                      className="orders-page-btn"
+                      disabled={safePage <= 1}
+                      onClick={() => goToPage(safePage - 1)}
+                    >
+                      ‹ Trước
+                    </button>
+
+                    {pageNumbers.map((item, idx) =>
+                      item === '...' ? (
+                        <span key={`ellipsis-${idx}`} className="orders-page-ellipsis">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          className={`orders-page-num ${safePage === item ? 'active' : ''}`}
+                          aria-current={safePage === item ? 'page' : undefined}
+                          onClick={() => goToPage(item)}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      className="orders-page-btn"
+                      disabled={safePage >= totalPages}
+                      onClick={() => goToPage(safePage + 1)}
+                    >
+                      Sau ›
+                    </button>
+                  </div>
+                )}
+              </nav>
             )}
           </>
         )}
