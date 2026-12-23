@@ -1,28 +1,131 @@
-import React from 'react';
-import { formatDateVi, formatVND, getUserInitial } from '../data/defaults.js';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase.js';
+import { formatDateVi, getUserInitial } from '../data/defaults.js';
 
 export default function AccountModal({
   isOpen,
   user,
   profile,
   isAdmin,
-  orders,
-  loadingOrders,
   onClose,
-  onOpenOrderDetail,
+  onProfileSaved,
+  onToast,
   onLogout
 }) {
+  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'password'
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
+
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen || !user) return;
+    setActiveTab('profile');
+    setError('');
+    setFullName(
+      profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''
+    );
+    setPhone(profile?.phone || user?.user_metadata?.phone || '');
+    setAddress(profile?.address || '');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowPw(false);
+  }, [isOpen, user, profile]);
+
   if (!isOpen || !user) return null;
 
   const displayName =
+    fullName.trim() ||
     profile?.full_name ||
     user?.user_metadata?.full_name ||
     user?.email?.split('@')[0] ||
     'Khách hàng';
-  const contact = profile?.email || user?.email || '';
-  const phone = profile?.phone || user?.user_metadata?.phone || '';
-  const address = profile?.address || '';
+  const email = profile?.email || user?.email || '';
   const joinedAt = profile?.created_at || user?.created_at;
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setError('');
+    const cleanName = fullName.trim();
+    const cleanPhone = phone.trim();
+    const cleanAddress = address.trim();
+
+    if (cleanName.length < 2) {
+      setError('Vui lòng nhập họ và tên (tối thiểu 2 ký tự).');
+      return;
+    }
+    if (cleanPhone && !/^[\d\s.+-]{9,14}$/.test(cleanPhone)) {
+      setError('Số điện thoại chưa đúng định dạng (9–12 chữ số).');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const updated = {
+        id: user.id,
+        full_name: cleanName,
+        phone: cleanPhone,
+        address: cleanAddress,
+        email
+      };
+
+      const { error: dbErr } = await supabase
+        .from('profiles')
+        .upsert(updated, { onConflict: 'id' });
+
+      if (dbErr) {
+        setError(`Không thể lưu thông tin: ${dbErr.message}`);
+        return;
+      }
+
+      // Sync display name & phone into auth metadata as well
+      await supabase.auth.updateUser({
+        data: { full_name: cleanName, phone: cleanPhone }
+      });
+
+      onProfileSaved({ ...profile, ...updated });
+      onToast('Đã cập nhật thông tin tài khoản thành công!');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (newPassword.length < 6) {
+      setError('Mật khẩu mới cần tối thiểu 6 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Mật khẩu nhập lại chưa khớp.');
+      return;
+    }
+
+    setSavingPw(true);
+    try {
+      const { error: pwErr } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+      if (pwErr) {
+        setError(pwErr.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.');
+        return;
+      }
+      setNewPassword('');
+      setConfirmPassword('');
+      onToast('Đổi mật khẩu thành công!');
+      setActiveTab('profile');
+    } finally {
+      setSavingPw(false);
+    }
+  };
 
   return (
     <div
@@ -39,9 +142,9 @@ export default function AccountModal({
         <div className="modal-header">
           <div>
             <h3 id="accountModalTitle" className="modal-title">
-              Tài khoản của tôi
+              Thông tin tài khoản
             </h3>
-            <p className="modal-subtitle">Đồng bộ trực tiếp với Supabase</p>
+            <p className="modal-subtitle">Chỉnh sửa hồ sơ cá nhân &amp; bảo mật</p>
           </div>
           <button className="icon-btn modal-close" aria-label="Đóng" onClick={onClose}>
             &times;
@@ -56,58 +159,165 @@ export default function AccountModal({
                 <strong>{displayName}</strong>
                 {isAdmin && <span className="admin-role-badge">Admin</span>}
               </div>
-              <span>{contact}</span>
-              {phone && <span>SĐT: {phone}</span>}
-              {address && <span>Địa chỉ: {address}</span>}
+              <span>{email}</span>
               <small>
                 {joinedAt ? `Tham gia: ${formatDateVi(joinedAt)}` : 'Thành viên Hà Phương Tea'}
               </small>
             </div>
           </div>
 
-          <div className="account-orders-section">
-            <div className="account-orders-head">
-              <span className="option-title">Đơn hàng gần đây</span>
-              <button
-                type="button"
-                className="auth-link-btn"
-                onClick={() => onOpenOrderDetail(null)}
-              >
-                Xem trang đơn hàng →
-              </button>
-            </div>
-
-            <div className="account-orders-list">
-              {loadingOrders ? (
-                <div className="account-orders-empty">Đang tải lịch sử đơn hàng...</div>
-              ) : orders.length === 0 ? (
-                <div className="account-orders-empty">
-                  Bạn chưa có đơn hàng nào. Hãy chọn món nước yêu thích ngay nhé!
-                </div>
-              ) : (
-                orders.slice(0, 5).map((order) => (
-                  <button
-                    key={order.id}
-                    type="button"
-                    className="account-order-item is-clickable"
-                    onClick={() => onOpenOrderDetail(order.id)}
-                  >
-                    <div className="account-order-top">
-                      <strong>
-                        Đơn #{order.order_code} • {order.total_items} ly
-                      </strong>
-                      <span className="account-order-price">{formatVND(order.total_price)}</span>
-                    </div>
-                    <div className="account-order-meta">{order.items_summary}</div>
-                    {order.delivery_address && (
-                      <div className="account-order-meta">📍 {order.delivery_address}</div>
-                    )}
-                    <div className="account-order-meta">{formatDateVi(order.created_at)}</div>
-                  </button>
-                ))
-              )}
-            </div>
+          <div className="auth-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'profile'}
+              className={`auth-tab ${activeTab === 'profile' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveTab('profile');
+                setError('');
+              }}
+            >
+              Thông tin cá nhân
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'password'}
+              className={`auth-tab ${activeTab === 'password' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveTab('password');
+                setError('');
+              }}
+            >
+              Đổi mật khẩu
+            </button>
           </div>
+
+          {error && (
+            <div className="auth-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          {activeTab === 'profile' ? (
+            <form className="auth-form" noValidate onSubmit={handleSaveProfile}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="accountEmailInput">
+                  Email đăng nhập
+                </label>
+                <input
+                  type="email"
+                  id="accountEmailInput"
+                  className="form-input form-input-readonly"
+                  value={email}
+                  readOnly
+                  disabled
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="accountFullNameInput">
+                  Họ và tên <span className="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="accountFullNameInput"
+                  className="form-input"
+                  placeholder="Nhập họ và tên của bạn"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="accountPhoneInput">
+                  Số điện thoại
+                </label>
+                <input
+                  type="tel"
+                  id="accountPhoneInput"
+                  className="form-input"
+                  placeholder="VD: 0901 234 567"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="accountAddressInput">
+                  Địa chỉ giao hàng mặc định
+                </label>
+                <textarea
+                  id="accountAddressInput"
+                  className="form-input form-textarea"
+                  rows="2"
+                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-block btn-lg"
+                disabled={savingProfile}
+              >
+                {savingProfile ? 'Đang lưu...' : 'Lưu thông tin'}
+              </button>
+            </form>
+          ) : (
+            <form className="auth-form" noValidate onSubmit={handleChangePassword}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="accountNewPw">
+                  Mật khẩu mới <span className="req">*</span>
+                </label>
+                <div className="password-field">
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    id="accountNewPw"
+                    className="form-input"
+                    placeholder="Tối thiểu 6 ký tự"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowPw((v) => !v)}
+                  >
+                    {showPw ? 'Ẩn' : 'Hiện'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="accountConfirmPw">
+                  Nhập lại mật khẩu mới <span className="req">*</span>
+                </label>
+                <input
+                  type={showPw ? 'text' : 'password'}
+                  id="accountConfirmPw"
+                  className="form-input"
+                  placeholder="Nhập lại mật khẩu mới"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-block btn-lg"
+                disabled={savingPw}
+              >
+                {savingPw ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+              </button>
+            </form>
+          )}
 
           <div className="modal-footer account-modal-footer">
             <button type="button" className="btn btn-danger-ghost btn-block" onClick={onLogout}>

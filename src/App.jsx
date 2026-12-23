@@ -780,17 +780,9 @@ export default function App() {
         user={user}
         profile={profile}
         isAdmin={isAdmin}
-        orders={orders}
-        loadingOrders={loadingOrders}
         onClose={() => setAccountModalOpen(false)}
-        onOpenOrderDetail={(orderId) => {
-          setAccountModalOpen(false);
-          setHighlightOrderId(orderId);
-          switchView('orders');
-          if (orderId) {
-            setTimeout(() => setHighlightOrderId(null), 2600);
-          }
-        }}
+        onProfileSaved={(updatedProfile) => setProfile(updatedProfile)}
+        onToast={showToast}
         onLogout={handleLogout}
       />
 

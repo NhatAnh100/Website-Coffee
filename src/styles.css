@@ -1181,11 +1181,14 @@ img {
   flex-wrap: wrap;
 }
 
-.admin-role-badge {
+.admin-role-badge,
+.account-profile-info .admin-role-badge,
+.user-dropdown-head .admin-role-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 2px 9px;
+  margin-top: 0;
   border-radius: 999px;
   background: linear-gradient(135deg, #D97642, #A94F24);
   color: #FFFFFF;
@@ -1300,8 +1303,15 @@ img {
 }
 
 .account-modal-footer {
-  padding: 12px 0 0;
+  padding: 14px 0 0;
+  margin-top: 16px;
   border-top: 1px solid var(--border);
+}
+
+.form-input-readonly {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+  cursor: not-allowed;
 }
 
 /* ============================================================
