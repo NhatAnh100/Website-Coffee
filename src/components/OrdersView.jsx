@@ -4,7 +4,6 @@ import { formatDateVi, formatVND } from '../data/defaults.js';
 const STATUS_META = {
   pending: { label: 'Chờ xác nhận', cls: 'status-pending' },
   preparing: { label: 'Đang pha chế', cls: 'status-preparing' },
-  delivering: { label: 'Đang giao hàng', cls: 'status-delivering' },
   completed: { label: 'Hoàn thành', cls: 'status-completed' },
   cancelled: { label: 'Đã hủy', cls: 'status-cancelled' }
 };
@@ -13,7 +12,6 @@ const FILTER_TABS = [
   { id: 'all', label: 'Tất cả' },
   { id: 'pending', label: 'Chờ xác nhận' },
   { id: 'preparing', label: 'Đang pha chế' },
-  { id: 'delivering', label: 'Đang giao' },
   { id: 'completed', label: 'Hoàn thành' },
   { id: 'cancelled', label: 'Đã hủy' }
 ];
@@ -65,13 +63,11 @@ export default function OrdersView({
 
   const adminStats = useMemo(() => {
     const pendingCount = orders.filter((o) => o.status === 'pending').length;
-    const activeCount = orders.filter(
-      (o) => o.status === 'preparing' || o.status === 'delivering'
-    ).length;
+    const preparingCount = orders.filter((o) => o.status === 'preparing').length;
     const revenue = orders
       .filter((o) => o.status !== 'cancelled')
       .reduce((sum, o) => sum + (Number(o.total_price) || 0), 0);
-    return { total: orders.length, pendingCount, activeCount, revenue };
+    return { total: orders.length, pendingCount, preparingCount, revenue };
   }, [orders]);
 
   const handleCancelClick = async (order) => {
@@ -111,7 +107,7 @@ export default function OrdersView({
             </h1>
             <p className="orders-page-sub">
               {isAdmin
-                ? 'Xem tất cả đơn đặt nước từ khách hàng, duyệt xác nhận pha chế, giao hàng và theo dõi doanh thu.'
+                ? 'Xem tất cả đơn đặt nước từ khách hàng, duyệt xác nhận pha chế, hoàn thành đơn và theo dõi doanh thu.'
                 : 'Xem địa chỉ giao hàng, số điện thoại, trạng thái và chi tiết từng ly nước bạn đã đặt.'}
             </p>
           </div>
@@ -172,8 +168,8 @@ export default function OrdersView({
                   <strong>{adminStats.pendingCount}</strong>
                 </div>
                 <div className="admin-stat-card">
-                  <span>Đang pha / Đang giao</span>
-                  <strong>{adminStats.activeCount}</strong>
+                  <span>Đang pha chế</span>
+                  <strong>{adminStats.preparingCount}</strong>
                 </div>
                 <div className="admin-stat-card is-revenue">
                   <span>Doanh thu (không tính hủy)</span>
@@ -417,16 +413,6 @@ export default function OrdersView({
                               {order.status === 'preparing' && (
                                 <button
                                   type="button"
-                                  className="btn btn-primary btn-sm"
-                                  disabled={busyOrderId === order.id}
-                                  onClick={() => handleStatusChange(order, 'delivering')}
-                                >
-                                  🛵 Giao cho shipper
-                                </button>
-                              )}
-                              {order.status === 'delivering' && (
-                                <button
-                                  type="button"
                                   className="btn btn-matcha btn-sm"
                                   disabled={busyOrderId === order.id}
                                   onClick={() => handleStatusChange(order, 'completed')}
@@ -443,7 +429,6 @@ export default function OrdersView({
                               >
                                 <option value="pending">Chờ xác nhận</option>
                                 <option value="preparing">Đang pha chế</option>
-                                <option value="delivering">Đang giao hàng</option>
                                 <option value="completed">Hoàn thành</option>
                                 <option value="cancelled">Đã hủy</option>
                               </select>
