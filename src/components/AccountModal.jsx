@@ -8,6 +8,7 @@ export default function AccountModal({
   orders,
   loadingOrders,
   onClose,
+  onOpenOrderDetail,
   onLogout
 }) {
   if (!isOpen || !user) return null;
@@ -19,6 +20,7 @@ export default function AccountModal({
     'Khách hàng';
   const contact = profile?.email || user?.email || '';
   const phone = profile?.phone || user?.user_metadata?.phone || '';
+  const address = profile?.address || '';
   const joinedAt = profile?.created_at || user?.created_at;
 
   return (
@@ -52,6 +54,7 @@ export default function AccountModal({
               <strong>{displayName}</strong>
               <span>{contact}</span>
               {phone && <span>SĐT: {phone}</span>}
+              {address && <span>Địa chỉ: {address}</span>}
               <small>
                 {joinedAt ? `Tham gia: ${formatDateVi(joinedAt)}` : 'Thành viên Hà Phương Tea'}
               </small>
@@ -60,8 +63,14 @@ export default function AccountModal({
 
           <div className="account-orders-section">
             <div className="account-orders-head">
-              <span className="option-title">Lịch sử đơn hàng</span>
-              <span className="account-order-count">{orders.length} đơn</span>
+              <span className="option-title">Đơn hàng gần đây</span>
+              <button
+                type="button"
+                className="auth-link-btn"
+                onClick={() => onOpenOrderDetail(null)}
+              >
+                Xem trang đơn hàng →
+              </button>
             </div>
 
             <div className="account-orders-list">
@@ -72,8 +81,13 @@ export default function AccountModal({
                   Bạn chưa có đơn hàng nào. Hãy chọn món nước yêu thích ngay nhé!
                 </div>
               ) : (
-                orders.map((order) => (
-                  <div key={order.id} className="account-order-item">
+                orders.slice(0, 5).map((order) => (
+                  <button
+                    key={order.id}
+                    type="button"
+                    className="account-order-item is-clickable"
+                    onClick={() => onOpenOrderDetail(order.id)}
+                  >
                     <div className="account-order-top">
                       <strong>
                         Đơn #{order.order_code} • {order.total_items} ly
@@ -81,8 +95,11 @@ export default function AccountModal({
                       <span className="account-order-price">{formatVND(order.total_price)}</span>
                     </div>
                     <div className="account-order-meta">{order.items_summary}</div>
+                    {order.delivery_address && (
+                      <div className="account-order-meta">📍 {order.delivery_address}</div>
+                    )}
                     <div className="account-order-meta">{formatDateVi(order.created_at)}</div>
-                  </div>
+                  </button>
                 ))
               )}
             </div>

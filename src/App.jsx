@@ -12,6 +12,7 @@ import {
 import Header from './components/Header.jsx';
 import HomeView from './components/HomeView.jsx';
 import MenuView from './components/MenuView.jsx';
+import OrdersView from './components/OrdersView.jsx';
 import DrinkModal from './components/DrinkModal.jsx';
 import CategoryModal from './components/CategoryModal.jsx';
 import OrderModal from './components/OrderModal.jsx';
@@ -19,10 +20,14 @@ import CartDrawer from './components/CartDrawer.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import AccountModal from './components/AccountModal.jsx';
 
+function getViewFromHash() {
+  if (window.location.hash === '#thuc-don') return 'menu';
+  if (window.location.hash === '#don-hang') return 'orders';
+  return 'home';
+}
+
 export default function App() {
-  const [currentView, setCurrentView] = useState(() =>
-    window.location.hash === '#thuc-don' ? 'menu' : 'home'
-  );
+  const [currentView, setCurrentView] = useState(getViewFromHash);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [drinks, setDrinks] = useState(DEFAULT_DRINKS);
   const [cart, setCart] = useState(() => {
@@ -56,6 +61,7 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [highlightOrderId, setHighlightOrderId] = useState(null);
 
   // Toasts
   const [toasts, setToasts] = useState([]);
@@ -91,7 +97,7 @@ export default function App() {
   // Hash navigation
   useEffect(() => {
     const onHashChange = () => {
-      setCurrentView(window.location.hash === '#thuc-don' ? 'menu' : 'home');
+      setCurrentView(getViewFromHash());
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -220,12 +226,16 @@ export default function App() {
   }, [fetchMenuFromSupabase, fetchUserData, showToast]);
 
   const switchView = (viewName, categoryId = null) => {
-    const target = viewName === 'menu' ? 'menu' : 'home';
+    const target = viewName === 'menu' ? 'menu' : viewName === 'orders' ? 'orders' : 'home';
     setCurrentView(target);
     if (categoryId) setActiveCategoryId(categoryId);
-    const nextHash = target === 'menu' ? '#thuc-don' : '#trang-chu';
+    const nextHash =
+      target === 'menu' ? '#thuc-don' : target === 'orders' ? '#don-hang' : '#trang-chu';
     if (window.location.hash !== nextHash) {
       window.history.replaceState(null, '', nextHash);
+    }
+    if (target === 'orders' && user) {
+      fetchUserData(user);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -439,24 +449,33 @@ export default function App() {
     );
   };
 
-  const handleCheckout = async () => {
-    if (cart.length === 0 || checkingOut) return;
+  const handleCheckout = async (deliveryInfo) => {
+    if (cart.length === 0 || checkingOut) return false;
     const total = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
     const count = cart.reduce((sum, item) => sum + item.qty, 0);
     const itemsSummary = cart
       .map((item) => `${item.qty}x ${item.name} (${item.size})`)
       .join(', ');
     const customerName =
+      deliveryInfo?.customerName ||
       profile?.full_name ||
       user?.user_metadata?.full_name ||
       user?.email?.split('@')[0] ||
       'Khách lẻ';
+    const customerPhone = deliveryInfo?.customerPhone || '';
+    const deliveryAddress = deliveryInfo?.deliveryAddress || '';
+    const paymentMethod = deliveryInfo?.paymentMethod || 'cod';
+    const note = deliveryInfo?.note || '';
 
     setCheckingOut(true);
     try {
       const orderPayload = {
         user_id: user ? user.id : null,
         customer_name: customerName,
+        customer_phone: customerPhone,
+        delivery_address: deliveryAddress,
+        payment_method: paymentMethod,
+        note,
         total_items: count,
         total_price: total,
         items: cart,
@@ -465,38 +484,111 @@ export default function App() {
       };
 
       let createdCode = '';
+      let createdId = null;
       if (user) {
         const { data, error } = await supabase
           .from('orders')
           .insert(orderPayload)
-          .select('order_code')
+          .select('id, order_code')
           .single();
         if (error) {
           showToast(`Không thể lưu đơn hàng: ${error.message}`, 'accent');
-          return;
+          return false;
         }
+        createdId = data?.id || null;
         createdCode = data?.order_code || '';
+
+        // Remember delivery phone & address in user profile for faster future orders
+        await supabase.from('profiles').upsert(
+          {
+            id: user.id,
+            full_name: customerName,
+            phone: customerPhone,
+            address: deliveryAddress,
+            email: user.email || profile?.email || ''
+          },
+          { onConflict: 'id' }
+        );
       } else {
         const { error } = await supabase.from('orders').insert(orderPayload);
         if (error) {
           showToast(`Không thể lưu đơn hàng: ${error.message}`, 'accent');
-          return;
+          return false;
         }
       }
 
       setCart([]);
       setCartOpen(false);
       if (user) {
-        fetchUserData(user);
+        await fetchUserData(user);
+        setHighlightOrderId(createdId);
+        switchView('orders');
+        setTimeout(() => setHighlightOrderId(null), 2600);
       }
       const codeLabel = createdCode ? ` #${createdCode}` : '';
       const customerNote = user ? ` cho ${customerName}` : '';
       showToast(
         `Đặt hàng thành công${codeLabel} (${count} ly • ${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`
       );
+      return true;
     } finally {
       setCheckingOut(false);
     }
+  };
+
+  const handleCancelOrder = async (orderId, orderCode) => {
+    if (!user) return;
+    const { error } = await supabase
+      .from('orders')
+      .update({ status: 'cancelled' })
+      .eq('id', orderId)
+      .eq('user_id', user.id);
+
+    if (error) {
+      showToast(`Không thể hủy đơn: ${error.message}`, 'accent');
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o))
+    );
+    showToast(`Đã hủy Đơn #${orderCode}.`, 'accent');
+  };
+
+  const handleReorder = (items, orderCode) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setCart((prev) => {
+      const next = [...prev];
+      items.forEach((raw) => {
+        const normalized = {
+          drinkId: raw.drinkId || `reorder-${Date.now()}`,
+          name: raw.name,
+          image: raw.image || 'assets/brown-sugar-boba.jpg',
+          size: raw.size || 'M',
+          sugar: raw.sugar || '70% đường',
+          ice: raw.ice || 'Đá vừa',
+          toppings: Array.isArray(raw.toppings) ? raw.toppings : [],
+          unitPrice: Number(raw.unitPrice) || 0,
+          qty: Number(raw.qty) || 1
+        };
+        const idx = next.findIndex(
+          (it) =>
+            it.drinkId === normalized.drinkId &&
+            it.size === normalized.size &&
+            it.sugar === normalized.sugar &&
+            it.ice === normalized.ice &&
+            JSON.stringify(it.toppings) === JSON.stringify(normalized.toppings)
+        );
+        if (idx !== -1) {
+          next[idx] = { ...next[idx], qty: next[idx].qty + normalized.qty };
+        } else {
+          next.push(normalized);
+        }
+      });
+      return next;
+    });
+    setCartOpen(true);
+    showToast(`Đã thêm lại món từ Đơn #${orderCode} vào giỏ hàng!`);
   };
 
   const handleLogout = async () => {
@@ -528,6 +620,7 @@ export default function App() {
         currentView={currentView}
         onSwitchView={(v) => switchView(v)}
         cartCount={cartCount}
+        ordersCount={orders.length}
         onOpenCart={() => setCartOpen(true)}
         user={user}
         profile={profile}
@@ -547,6 +640,18 @@ export default function App() {
           onGoMenu={() => switchView('menu')}
           onSelectCategory={(catId) => switchView('menu', catId)}
           onOrderDrink={(drinkId) => setOrderDrinkId(drinkId)}
+        />
+      ) : currentView === 'orders' ? (
+        <OrdersView
+          user={user}
+          orders={orders}
+          loadingOrders={loadingOrders}
+          highlightOrderId={highlightOrderId}
+          onOpenAuth={(mode) => setAuthModalState({ open: true, mode })}
+          onGoMenu={() => switchView('menu')}
+          onRefreshOrders={() => user && fetchUserData(user)}
+          onReorder={handleReorder}
+          onCancelOrder={handleCancelOrder}
         />
       ) : (
         <MenuView
@@ -615,6 +720,8 @@ export default function App() {
       <CartDrawer
         isOpen={cartOpen}
         cart={cart}
+        user={user}
+        profile={profile}
         checkingOut={checkingOut}
         onClose={() => setCartOpen(false)}
         onRemoveItem={handleRemoveCartItem}
@@ -636,6 +743,14 @@ export default function App() {
         orders={orders}
         loadingOrders={loadingOrders}
         onClose={() => setAccountModalOpen(false)}
+        onOpenOrderDetail={(orderId) => {
+          setAccountModalOpen(false);
+          setHighlightOrderId(orderId);
+          switchView('orders');
+          if (orderId) {
+            setTimeout(() => setHighlightOrderId(null), 2600);
+          }
+        }}
         onLogout={handleLogout}
       />
 
