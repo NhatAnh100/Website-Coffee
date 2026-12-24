@@ -19,6 +19,7 @@ import OrderModal from './components/OrderModal.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import AccountModal from './components/AccountModal.jsx';
+import InstallAppBanner from './components/InstallAppBanner.jsx';
 
 function getViewFromHash() {
   if (window.location.hash === '#thuc-don') return 'menu';
@@ -785,6 +786,8 @@ export default function App() {
         onToast={showToast}
         onLogout={handleLogout}
       />
+
+      <InstallAppBanner onToast={showToast} />
 
       <div id="toastContainer" className="toast-container" aria-live="polite">
         {toasts.map((t) => (
