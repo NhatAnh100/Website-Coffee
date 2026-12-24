@@ -25,11 +25,11 @@ function formatNow() {
   });
 }
 
-function runCmd(cmd, args, { silent = false } = {}) {
+function runCmd(cmd, args, { silent = false, useShell = false } = {}) {
   const result = spawnSync(cmd, args, {
     cwd: PROJECT_ROOT,
     stdio: silent ? 'pipe' : 'inherit',
-    shell: process.platform === 'win32'
+    shell: useShell
   });
   return {
     ok: result.status === 0,
@@ -63,7 +63,9 @@ function syncNow() {
   console.log(`\n==================================================`);
   console.log(`[${formatNow()}] Phat hien ${changed.length} thay doi. Dang kiem tra build...`);
 
-  const buildRes = runCmd(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build']);
+  const buildRes = runCmd(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
+    useShell: process.platform === 'win32'
+  });
   if (!buildRes.ok) {
     console.error(
       `\n[LOI BUILD] Code dang co loi cu phap! He thong KHONG day len GitHub de tranh hong web online.`
