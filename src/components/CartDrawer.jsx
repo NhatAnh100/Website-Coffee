@@ -88,7 +88,9 @@ export default function CartDrawer({
         id="cartBackdrop"
         className={`backdrop ${isOpen ? 'show' : ''}`}
         aria-hidden={!isOpen}
-        onClick={onClose}
+        onClick={() => {
+          if (step !== 'checkout') onClose();
+        }}
       />
       <aside id="cartDrawer" className={`cart-drawer ${isOpen ? 'open' : ''}`} aria-label="Giỏ hàng">
         <div className="cart-drawer-header">

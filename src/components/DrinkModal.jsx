@@ -150,9 +150,6 @@ export default function DrinkModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="drinkModalTitle"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className="modal-dialog modal-lg">
         <div className="modal-header">

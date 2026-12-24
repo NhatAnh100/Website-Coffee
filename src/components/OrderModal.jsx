@@ -51,9 +51,6 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="orderModalTitle"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className="modal-dialog modal-md">
         <div className="modal-header">

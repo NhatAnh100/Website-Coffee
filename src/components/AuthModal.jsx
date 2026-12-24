@@ -312,9 +312,6 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       role="dialog"
       aria-modal="true"
       aria-labelledby="authModalTitle"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className="modal-dialog modal-sm">
         <div className="modal-header">

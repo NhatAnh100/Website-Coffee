@@ -237,9 +237,6 @@ export default function AccountModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="accountModalTitle"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className={`modal-dialog ${isAdmin && activeTab === 'admins' ? 'modal-md' : 'modal-sm'}`}>
         <div className="modal-header">

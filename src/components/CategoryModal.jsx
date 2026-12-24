@@ -33,9 +33,6 @@ export default function CategoryModal({ isOpen, onClose, onSave }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="categoryModalTitle"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className="modal-dialog modal-sm">
         <div className="modal-header">
