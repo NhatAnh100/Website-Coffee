@@ -1,24 +1,78 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROMO_INTERVAL_MS, formatVND, getPromoDrinks } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
 
 export default function PromoCarousel({ isActive, drinks, categories, onOrderDrink }) {
   const { t, localizeCategory, localizeDrink } = useLanguage();
-  const slides = getPromoDrinks(drinks);
-  const [index, setIndex] = useState(0);
+  const slides = useMemo(() => getPromoDrinks(drinks), [drinks]);
+  const slideCount = slides.length;
+  const hasLoop = slideCount > 1;
+
+  // Extended track: [lastClone, ...slides, firstClone] for seamless infinite looping
+  const extendedSlides = useMemo(() => {
+    if (!hasLoop) return slides;
+    return [slides[slideCount - 1], ...slides, slides[0]];
+  }, [hasLoop, slides, slideCount]);
+
+  const [trackIndex, setTrackIndex] = useState(() => (hasLoop ? 1 : 0));
+  const [withTransition, setWithTransition] = useState(true);
   const [paused, setPaused] = useState(false);
+  const touchStartXRef = useRef(null);
 
-  const safeIndex = slides.length > 0 ? index % slides.length : 0;
-
+  // Reset position safely if number of slides changes
   useEffect(() => {
-    if (!isActive || paused || slides.length <= 1) return undefined;
+    setWithTransition(false);
+    setTrackIndex(hasLoop ? 1 : 0);
+  }, [hasLoop, slideCount]);
+
+  // Re-enable CSS transition after an instant clone-to-real snap paints
+  useEffect(() => {
+    if (withTransition) return undefined;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setWithTransition(true);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [withTransition]);
+
+  // Fallback snap if browser tab was backgrounded and transitionend didn't fire
+  useEffect(() => {
+    if (!hasLoop) return undefined;
+    if (trackIndex !== 0 && trackIndex !== slideCount + 1) return undefined;
+    const fallbackTimer = setTimeout(() => {
+      setWithTransition(false);
+      setTrackIndex(trackIndex === 0 ? slideCount : 1);
+    }, 750);
+    return () => clearTimeout(fallbackTimer);
+  }, [hasLoop, trackIndex, slideCount]);
+
+  // Continuous forward auto-advance (never rewinds!)
+  useEffect(() => {
+    if (!isActive || paused || !hasLoop) return undefined;
     const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % slides.length);
+      setTrackIndex((prev) => {
+        if (prev >= slideCount + 1) return prev;
+        return prev + 1;
+      });
     }, PROMO_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [isActive, paused, slides.length]);
+  }, [isActive, paused, hasLoop, slideCount]);
 
-  if (slides.length === 0) return null;
+  if (slideCount === 0) return null;
+
+  const activeDotIndex = !hasLoop
+    ? 0
+    : trackIndex <= 0
+      ? slideCount - 1
+      : trackIndex >= slideCount + 1
+        ? 0
+        : trackIndex - 1;
 
   const getBadgeMeta = (badge) => {
     if (badge === 'Mới') return { text: t('promoNew'), cls: 'is-new', chip: t('promoNewChip') };
@@ -29,7 +83,45 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
   };
 
   const step = (delta) => {
-    setIndex((prev) => (((prev + delta) % slides.length) + slides.length) % slides.length);
+    if (!hasLoop || !withTransition) return;
+    // Wait until a clone slide finishes snapping before stepping further out of bounds
+    if (trackIndex <= 0 || trackIndex >= slideCount + 1) return;
+    setWithTransition(true);
+    setTrackIndex((prev) => prev + delta);
+  };
+
+  const goToSlide = (idx) => {
+    if (!hasLoop) return;
+    setWithTransition(true);
+    setTrackIndex(idx + 1);
+  };
+
+  const handleTrackTransitionEnd = (e) => {
+    if (!hasLoop || e.target !== e.currentTarget || e.propertyName !== 'transform') return;
+    if (trackIndex === slideCount + 1) {
+      setWithTransition(false);
+      setTrackIndex(1);
+    } else if (trackIndex === 0) {
+      setWithTransition(false);
+      setTrackIndex(slideCount);
+    }
+  };
+
+  const handleTouchStart = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      touchStartXRef.current = e.touches[0].clientX;
+      setPaused(true);
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    setPaused(false);
+    if (touchStartXRef.current === null || !e.changedTouches || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(dx) >= 42) {
+      step(dx < 0 ? 1 : -1);
+    }
   };
 
   return (
@@ -39,14 +131,20 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
       aria-label="Promotional drinks carousel"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
     >
       <div className="promo-viewport">
         <div
           id="promoTrack"
           className="promo-track"
-          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+          onTransitionEnd={handleTrackTransitionEnd}
+          style={{
+            transform: `translateX(-${trackIndex * 100}%)`,
+            transition: withTransition ? undefined : 'none'
+          }}
         >
-          {slides.map((rawDrink) => {
+          {extendedSlides.map((rawDrink, extIdx) => {
             const drink = localizeDrink(rawDrink);
             const rawCat = categories.find((c) => c.id === drink.categoryId);
             const cat = rawCat ? localizeCategory(rawCat) : null;
@@ -55,10 +153,12 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
             const discountPct = hasOld
               ? Math.round(((drink.oldPrice - drink.price) / drink.oldPrice) * 100)
               : 0;
+            const isClone = hasLoop && (extIdx === 0 || extIdx === extendedSlides.length - 1);
             return (
               <div
-                key={drink.id}
+                key={`${drink.id}-${extIdx}`}
                 className={`promo-slide theme-${drink.categoryId || 'default'}`}
+                aria-hidden={isClone || undefined}
               >
                 <div className="promo-slide-bg" aria-hidden="true">
                   <img
@@ -94,6 +194,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
                     <button
                       type="button"
                       className="btn btn-primary btn-lg"
+                      tabIndex={isClone ? -1 : undefined}
                       onClick={() => onOrderDrink(drink.id)}
                     >
                       <svg
@@ -127,7 +228,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
         </div>
       </div>
 
-      {slides.length > 1 && (
+      {hasLoop && (
         <>
           <button
             type="button"
@@ -174,9 +275,9 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
             <button
               key={drink.id}
               type="button"
-              className={`promo-dot ${idx === safeIndex ? 'active' : ''}`}
+              className={`promo-dot ${idx === activeDotIndex ? 'active' : ''}`}
               aria-label={drink.name}
-              onClick={() => setIndex(idx)}
+              onClick={() => goToSlide(idx)}
             />
           ))}
         </div>
