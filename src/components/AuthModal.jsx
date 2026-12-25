@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { useLanguage } from '../i18n/translations.js';
 
+const SUPPORTS_TEXT_SECURITY =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('-webkit-text-security', 'disc');
+
 function translateSupabaseAuthError(message, lang = 'vi') {
   const msg = String(message || '').toLowerCase();
   if (lang === 'en') {
@@ -545,18 +550,21 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
               </div>
             </form>
           ) : isReset ? (
-            <form className="auth-form" noValidate onSubmit={handleResetPasswordSubmit}>
+            <form className="auth-form" autoComplete="off" noValidate onSubmit={handleResetPasswordSubmit}>
               <div className="form-group">
                 <label className="form-label" htmlFor="newPasswordInput">
                   {t('newPasswordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
-                    type={showNewPw ? 'text' : 'password'}
+                    type={showNewPw ? 'text' : SUPPORTS_TEXT_SECURITY ? 'text' : 'password'}
                     id="newPasswordInput"
-                    className="form-input"
+                    className={`form-input ${!showNewPw && SUPPORTS_TEXT_SECURITY && newPassword ? 'password-masked' : ''}`}
                     placeholder={t('passwordMinPh')}
-                    autoComplete="new-password"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -576,11 +584,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                   {t('confirmNewPasswordLabel')} <span className="req">*</span>
                 </label>
                 <input
-                  type={showNewPw ? 'text' : 'password'}
+                  type={showNewPw ? 'text' : SUPPORTS_TEXT_SECURITY ? 'text' : 'password'}
                   id="confirmNewPasswordInput"
-                  className="form-input"
+                  className={`form-input ${!showNewPw && SUPPORTS_TEXT_SECURITY && confirmNewPassword ? 'password-masked' : ''}`}
                   placeholder={t('confirmPasswordPh')}
-                  autoComplete="new-password"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
                   required
@@ -696,7 +707,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
               </p>
             </form>
           ) : (
-            <form className="auth-form" noValidate onSubmit={handleRegister}>
+            <form className="auth-form" autoComplete="off" noValidate onSubmit={handleRegister}>
               <div className="form-group">
                 <label className="form-label" htmlFor="registerName">
                   {t('fullNameLabel')} <span className="req">*</span>
@@ -750,11 +761,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                 </label>
                 <div className="password-field">
                   <input
-                    type={showRegPw ? 'text' : 'password'}
+                    type={showRegPw ? 'text' : SUPPORTS_TEXT_SECURITY ? 'text' : 'password'}
                     id="registerPassword"
-                    className="form-input"
+                    className={`form-input ${!showRegPw && SUPPORTS_TEXT_SECURITY && regPassword ? 'password-masked' : ''}`}
                     placeholder={t('passwordMinPh')}
-                    autoComplete="new-password"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     required
@@ -775,11 +789,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                 </label>
                 <div className="password-field">
                   <input
-                    type={showRegConfirm ? 'text' : 'password'}
+                    type={showRegConfirm ? 'text' : SUPPORTS_TEXT_SECURITY ? 'text' : 'password'}
                     id="registerConfirmPassword"
-                    className="form-input"
+                    className={`form-input ${!showRegConfirm && SUPPORTS_TEXT_SECURITY && regConfirm ? 'password-masked' : ''}`}
                     placeholder={t('confirmPasswordPh')}
-                    autoComplete="new-password"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={regConfirm}
                     onChange={(e) => setRegConfirm(e.target.value)}
                     required

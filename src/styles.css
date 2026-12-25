@@ -5126,3 +5126,12 @@ img {
     align-items: flex-start;
   }
 }
+
+/* Masked manual password input (prevents Chrome strong-password generator popup) */
+.password-masked {
+  -webkit-text-security: disc;
+}
+
+.password-masked::placeholder {
+  -webkit-text-security: none;
+}

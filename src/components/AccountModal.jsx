@@ -3,6 +3,11 @@ import { supabase } from '../lib/supabase.js';
 import { formatDateVi, getUserInitial } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
 
+const SUPPORTS_TEXT_SECURITY =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('-webkit-text-security', 'disc');
+
 export default function AccountModal({
   isOpen,
   user,
@@ -402,18 +407,21 @@ export default function AccountModal({
               </button>
             </form>
           ) : activeTab === 'password' ? (
-            <form className="auth-form" noValidate onSubmit={handleChangePassword}>
+            <form className="auth-form" autoComplete="off" noValidate onSubmit={handleChangePassword}>
               <div className="form-group">
                 <label className="form-label" htmlFor="accountNewPw">
                   {t('newPasswordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
-                    type={showPw ? 'text' : 'password'}
+                    type={showPw ? 'text' : SUPPORTS_TEXT_SECURITY ? 'text' : 'password'}
                     id="accountNewPw"
-                    className="form-input"
+                    className={`form-input ${!showPw && SUPPORTS_TEXT_SECURITY && newPassword ? 'password-masked' : ''}`}
                     placeholder={t('passwordMinPh')}
-                    autoComplete="new-password"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -433,11 +441,14 @@ export default function AccountModal({
                   {t('confirmNewPasswordLabel')} <span className="req">*</span>
                 </label>
                 <input
-                  type={showPw ? 'text' : 'password'}
+                  type={showPw ? 'text' : SUPPORTS_TEXT_SECURITY ? 'text' : 'password'}
                   id="accountConfirmPw"
-                  className="form-input"
+                  className={`form-input ${!showPw && SUPPORTS_TEXT_SECURITY && confirmPassword ? 'password-masked' : ''}`}
                   placeholder={t('confirmPasswordPh')}
-                  autoComplete="new-password"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
