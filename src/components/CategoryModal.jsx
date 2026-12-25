@@ -1,3 +1,7 @@
+/**
+ * HỘP THOẠI TẠO LOẠI NƯỚC / DANH MỤC MỚI (CATEGORYMODAL.JSX - CHỈ ADMIN)
+ * - Cho phép Admin nhập tên loại thức uống mới (VD: Đá Xay, Soda...) và chọn 1 biểu tượng emoji đại diện
+ */
 import React, { useEffect, useState } from 'react';
 import { CATEGORY_ICONS } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
@@ -17,6 +21,7 @@ export default function CategoryModal({ isOpen, onClose, onSave }) {
 
   if (!isOpen) return null;
 
+  // Gửi tên loại nước và icon mới tạo lên Supabase
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;

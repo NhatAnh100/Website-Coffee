@@ -1,3 +1,10 @@
+/**
+ * TRANG THỰC ĐƠN THỨC UỐNG (MENUVIEW.JSX)
+ * - Cột bên trái (Sidebar): lọc theo Loại thức uống (Trà sữa, Trà trái cây, Matcha...) + nút Thêm loại/Thêm món (chỉ Admin)
+ * - Thanh công cụ trên cùng: ô tìm kiếm món, sắp xếp theo giá/tên, nút Sửa giá nhanh & Thêm món (chỉ Admin)
+ * - Banner trượt món nổi bật (<PromoCarousel />) + Thanh tăng/giảm giá hàng loạt (chỉ Admin)
+ * - Lưới thẻ món nước cho phép khách bấm "Chọn món" hoặc Admin sửa giá trực tiếp / sửa / xóa món
+ */
 import React, { useState } from 'react';
 import PromoCarousel from './PromoCarousel.jsx';
 import { formatVND, getBadgeClass } from '../data/defaults.js';
@@ -32,6 +39,7 @@ export default function MenuView({
   const [editingPriceDrinkId, setEditingPriceDrinkId] = useState(null);
   const [inlinePriceValue, setInlinePriceValue] = useState('');
 
+  // Lọc danh sách món theo loại nước, từ khóa tìm kiếm (hỗ trợ cả Tiếng Việt & Tiếng Anh) và sắp xếp
   const filteredDrinks = drinks
     .filter((rawDrink) => {
       if (activeCategoryId !== 'all' && rawDrink.categoryId !== activeCategoryId) return false;
@@ -57,16 +65,19 @@ export default function MenuView({
   const rawActiveCategory = categories.find((c) => c.id === activeCategoryId);
   const activeCategory = rawActiveCategory ? localizeCategory(rawActiveCategory) : null;
 
+  // Bật ô nhập sửa giá trực tiếp ngay trên thẻ món (chỉ Admin)
   const startInlineEdit = (drink) => {
     setEditingPriceDrinkId(drink.id);
     setInlinePriceValue(String(drink.price));
   };
 
+  // Lưu giá mới vừa sửa trực tiếp lên Supabase
   const commitInlinePrice = async (drinkId) => {
     const ok = await onSaveInlinePrice(drinkId, Number(inlinePriceValue));
     if (ok) setEditingPriceDrinkId(null);
   };
 
+  // Tăng/giảm nhanh 1.000₫ khi bấm dấu + / - trong ô sửa giá
   const stepInlinePrice = (delta) => {
     const next = Math.max(1000, (Number(inlinePriceValue) || 0) + delta);
     setInlinePriceValue(String(next));
@@ -75,6 +86,7 @@ export default function MenuView({
   return (
     <div id="menuView" className="menu-view">
       <div className="app-shell">
+        {/* 1. CỘT DANH MỤC BÊN TRÁI (SIDEBAR) */}
         <aside
           id="sidebar"
           className={`sidebar ${mobileSidebarOpen ? 'open' : ''}`}
@@ -176,7 +188,9 @@ export default function MenuView({
           )}
         </aside>
 
+        {/* 2. KHU VỰC NỘI DUNG CHÍNH BÊN PHẢI (TÌM KIẾM, BANNER, LƯỚI MÓN NƯỚC) */}
         <div className="main-wrapper">
+          {/* Thanh tìm kiếm, sắp xếp và các nút quản trị (chỉ hiện với Admin) */}
           <header className="topbar">
             <div className="topbar-left">
               <button
@@ -259,6 +273,7 @@ export default function MenuView({
           </header>
 
           <main className="content">
+            {/* Banner trượt quảng cáo các món nổi bật */}
             <PromoCarousel
               isActive={isActive}
               drinks={drinks}
@@ -266,6 +281,7 @@ export default function MenuView({
               onOrderDrink={onOrderDrink}
             />
 
+            {/* Thanh điều chỉnh giá hàng loạt (-5k, -2k, +2k, +5k) khi Admin bật chế độ Sửa giá nhanh */}
             {isAdmin && quickPriceMode && (
               <section id="bulkPriceBar" className="bulk-price-bar">
                 <div className="bulk-info">
@@ -298,6 +314,7 @@ export default function MenuView({
               </section>
             )}
 
+            {/* Tiêu đề danh mục đang xem & tổng số món tìm thấy */}
             <section className="catalog-header">
               <div>
                 <h2 id="activeCategoryTitle" className="catalog-title">
@@ -322,6 +339,7 @@ export default function MenuView({
               </div>
             </section>
 
+            {/* Lưới hiển thị các thẻ món nước (hoặc thông báo trống nếu không tìm thấy món phù hợp) */}
             {filteredDrinks.length === 0 ? (
               <div id="emptyState" className="empty-state">
                 <div className="empty-icon" aria-hidden="true">

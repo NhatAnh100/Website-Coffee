@@ -1,3 +1,9 @@
+/**
+ * HỘP THOẠI THÊM MỚI HOẶC CHỈNH SỬA MÓN NƯỚC (DRINKMODAL.JSX - CHỈ ADMIN)
+ * - Cho phép nhập tên món, chọn loại nước, nhãn nổi bật (Best Seller / Mới / Signature...), giá bán
+ * - Hỗ trợ bật chế độ Giảm giá (tự tính chéo giữa Giá sau giảm và % giảm giá)
+ * - Hỗ trợ chọn ảnh từ kho có sẵn, tải ảnh từ máy tính (tự nén nhẹ) hoặc dán đường dẫn URL ảnh
+ */
 import React, { useEffect, useState } from 'react';
 import { PRESET_IMAGES, compressImageFile, formatVND } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
@@ -26,6 +32,7 @@ export default function DrinkModal({
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Nạp dữ liệu món cần sửa vào form (hoặc đặt form trống nếu đang thêm món mới)
   useEffect(() => {
     if (!isOpen) return;
     setMediaTab('preset');
@@ -71,6 +78,7 @@ export default function DrinkModal({
     ? Math.round(((originalPrice - salePrice) / originalPrice) * 100)
     : 0;
 
+  // Khi gõ "Giá sau giảm" -> tự động tính ra % giảm giá tương ứng
   const handleSalePriceChange = (val) => {
     setSalePriceInput(val);
     const num = Math.round(Number(val) || 0);
@@ -81,6 +89,7 @@ export default function DrinkModal({
     }
   };
 
+  // Khi gõ hoặc chọn nhanh "% giảm giá" -> tự động tính ra Giá sau giảm tương ứng
   const applyDiscountPercent = (pctRaw) => {
     const pct = Math.min(90, Math.max(1, Math.round(Number(pctRaw) || 0)));
     setDiscountPercentInput(pctRaw === '' ? '' : String(pct));
@@ -90,6 +99,7 @@ export default function DrinkModal({
     }
   };
 
+  // Đọc & nén nhẹ tệp ảnh người dùng tải lên từ máy tính
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -102,6 +112,7 @@ export default function DrinkModal({
     }
   };
 
+  // Kiểm tra hợp lệ tên món & giá bán trước khi gửi lưu lên Supabase
   const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmedName = name.trim();

@@ -1,3 +1,8 @@
+/**
+ * HỘP THOẠI TÙY CHỈNH LY NƯỚC TRƯỚC KHI THÊM VÀO GIỎ (ORDERMODAL.JSX)
+ * - Cho khách chọn Size (M / L), Mức đường (0%–100%), Mức đá (0%–100%), Topping thêm và Số lượng ly
+ * - Tự động cộng phụ thu size L (+7.000₫) và topping để hiển thị tổng tiền ngay trên nút "Thêm vào giỏ"
+ */
 import React, { useEffect, useState } from 'react';
 import {
   ICE_OPTIONS,
@@ -16,6 +21,7 @@ export default function OrderModal({ drink: rawDrink, category: rawCategory, onC
   const [toppings, setToppings] = useState([]);
   const [qty, setQty] = useState(1);
 
+  // Đưa các tùy chọn về mặc định (Size M, 70% đường, Đá vừa, 1 ly) mỗi khi chọn 1 món mới
   useEffect(() => {
     if (rawDrink) {
       setSize('M');
@@ -31,6 +37,7 @@ export default function OrderModal({ drink: rawDrink, category: rawCategory, onC
   const drink = localizeDrink(rawDrink);
   const category = rawCategory ? localizeCategory(rawCategory) : null;
 
+  // Tính đơn giá 1 ly = Giá gốc món + phụ thu Size + tổng tiền các Topping đã chọn
   const sizeExtra = SIZE_OPTIONS.find((s) => s.value === size)?.extra || 0;
   const toppingExtra = toppings.reduce((sum, tName) => {
     const found = TOPPING_OPTIONS.find((item) => item.name === tName);
@@ -43,6 +50,7 @@ export default function OrderModal({ drink: rawDrink, category: rawCategory, onC
   const saved = hasDiscount ? drink.oldPrice - drink.price : 0;
   const discountPct = hasDiscount ? Math.round((saved / drink.oldPrice) * 100) : 0;
 
+  // Bật / tắt chọn 1 loại topping trong danh sách
   const toggleTopping = (name) => {
     setToppings((prev) =>
       prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]

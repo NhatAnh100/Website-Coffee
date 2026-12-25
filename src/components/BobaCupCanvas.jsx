@@ -1,3 +1,8 @@
+/**
+ * MÔ HÌNH LY TRÀ SỮA TRÂN CHÂU TƯƠNG TÁC BẰNG HTML5 CANVAS (BOBACUPCANVAS.JSX)
+ * - Mô phỏng vật lý chất lỏng trà sữa sóng sánh, bọt khí nổi lên và 28 viên trân châu chuyển động bên trong ly
+ * - Di chuột qua lại làm nghiêng mặt trà; bấm vào ly để lắc mạnh làm trân châu bay lên và rơi xuống
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/translations.js';
 
@@ -24,6 +29,7 @@ export default function BobaCupCanvas({ isActive }) {
     let tiltAccelX = 0;
     let active = isActive;
 
+    // Khởi tạo trạng thái vật lý của mặt nước trà sữa (độ nghiêng, vận tốc, năng lượng sóng)
     const fluid = {
       tilt: 0,
       vel: 0,
@@ -40,6 +46,7 @@ export default function BobaCupCanvas({ isActive }) {
     const BOT_LEFT = 0.365;
     const BOT_RIGHT = 0.635;
 
+    // Tính giới hạn thành ly trái/phải theo độ cao y để trân châu không lọt ra ngoài thành ly
     const getWallBoundsAtY = (ny) => {
       const t = Math.max(0, Math.min(1, (ny - TOP_Y) / (BOT_Y - TOP_Y)));
       return {
@@ -66,6 +73,7 @@ export default function BobaCupCanvas({ isActive }) {
       return SURFACE_Y * size + slopeOffset + ripple;
     };
 
+    // Tự co giãn độ phân giải Canvas sắc nét theo kích thước màn hình (máy tính / điện thoại)
     const resizeCanvas = () => {
       const rect = cupEl.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -88,6 +96,7 @@ export default function BobaCupCanvas({ isActive }) {
       }
     };
 
+    // Tạo ngẫu nhiên 28 viên trân châu và 14 bọt khí ban đầu bên trong ly
     const initPearls = () => {
       pearls.length = 0;
       bubbles.length = 0;
@@ -391,6 +400,7 @@ export default function BobaCupCanvas({ isActive }) {
       }
     };
 
+    // Vòng lặp vẽ hoạt ảnh 60 khung hình/giây (chỉ chạy khi đang ở Trang chủ để tiết kiệm pin)
     const tick = (now) => {
       if (!active) {
         rafId = null;
@@ -443,6 +453,7 @@ export default function BobaCupCanvas({ isActive }) {
     };
   }, [isActive]);
 
+  // Kích hoạt hiệu ứng lắc ly + xóc trân châu bên trong khi người dùng bấm vào ly
   const triggerShake = () => {
     setIsShaking(false);
     requestAnimationFrame(() => setIsShaking(true));
@@ -453,6 +464,7 @@ export default function BobaCupCanvas({ isActive }) {
     }, 900);
   };
 
+  // Theo dõi vị trí con trỏ chuột để làm sóng trà sữa nghiêng nhẹ theo tay
   const handleMouseMove = (e) => {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;

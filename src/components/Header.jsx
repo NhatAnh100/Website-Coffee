@@ -1,3 +1,9 @@
+/**
+ * THANH TIÊU ĐỀ TRÊN CÙNG CỦA WEBSITE (HEADER.JSX)
+ * - Gồm: Logo Hà Phương Tea, 3 tab chuyển trang (Trang chủ / Thức uống / Đơn hàng kèm số đơn chờ xác nhận)
+ * - Nút chuyển đổi ngôn ngữ VI / EN ở góc trên phải
+ * - Khu vực Đăng nhập / Đăng ký hoặc Menu tài khoản người dùng + Nút mở Giỏ hàng
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { getUserInitial } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
@@ -19,6 +25,7 @@ export default function Header({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const menuWrapRef = useRef(null);
 
+  // Tự động đóng menu tài khoản khi bấm ra ngoài hoặc nhấn phím ESC
   useEffect(() => {
     const handleOutsideClick = (e) => {
       if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
@@ -36,6 +43,7 @@ export default function Header({
     };
   }, []);
 
+  // Tên hiển thị & thông tin liên hệ lấy từ hồ sơ Supabase
   const displayName =
     profile?.full_name ||
     user?.user_metadata?.full_name ||
@@ -46,6 +54,7 @@ export default function Header({
   return (
     <header className="site-header">
       <div className="site-header-inner">
+        {/* 1. Logo thương hiệu Hà Phương Tea (bấm để quay về Trang chủ) */}
         <a
           href="#trang-chu"
           className="brand"
@@ -75,6 +84,7 @@ export default function Header({
           </div>
         </a>
 
+        {/* 2. Thanh chuyển trang chính: Trang chủ | Thức uống | Đơn hàng (hiện số đơn chờ xác nhận) */}
         <nav className="site-nav" aria-label="Main navigation">
           <button
             type="button"
@@ -111,6 +121,7 @@ export default function Header({
           </button>
         </nav>
 
+        {/* 3. Cụm nút góc trên bên phải: Đặt nước nhanh, Chuyển ngôn ngữ VI/EN, Tài khoản, Giỏ hàng */}
         <div className="site-header-right">
           {currentView === 'home' && (
             <button
@@ -123,7 +134,7 @@ export default function Header({
             </button>
           )}
 
-          {/* Language Switcher: VI / EN */}
+          {/* Nút chuyển ngôn ngữ Tiếng Việt (VI) / Tiếng Anh (EN) */}
           <div className="lang-switcher" role="group" aria-label="Chuyển ngôn ngữ / Switch language">
             <button
               type="button"
@@ -145,6 +156,7 @@ export default function Header({
             </button>
           </div>
 
+          {/* Khu vực tài khoản: chưa đăng nhập hiện nút Đăng nhập/Đăng ký, đã đăng nhập hiện Avatar & Menu thả xuống */}
           {!user ? (
             <div id="headerAuthGuest" className="auth-header-actions">
               <button
@@ -273,6 +285,7 @@ export default function Header({
             </div>
           )}
 
+          {/* Nút Giỏ hàng kèm vòng tròn hiển thị tổng số ly đang chọn */}
           <button id="openCartBtn" className="cart-btn" aria-label={t('cartAria')} onClick={onOpenCart}>
             <svg
               viewBox="0 0 24 24"

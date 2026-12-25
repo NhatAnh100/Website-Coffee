@@ -1,3 +1,9 @@
+/**
+ * COMPONENT TRUNG TÂM ĐIỀU PHỐI TOÀN BỘ WEBSITE (APP.JSX)
+ * - Quản lý chuyển trang giữa: Trang chủ (#trang-chu), Thức uống (#thuc-don), Đơn hàng (#don-hang)
+ * - Quản lý dữ liệu thực đơn, giỏ hàng, tài khoản đăng nhập, phân quyền Admin và đơn hàng trên Supabase
+ * - Điều khiển đóng/mở toàn bộ các hộp thoại (Đăng nhập, Tài khoản, Đặt món, Sửa món, Giỏ hàng...)
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from './lib/supabase.js';
 import {
@@ -22,6 +28,7 @@ import AccountModal from './components/AccountModal.jsx';
 import InstallAppBanner from './components/InstallAppBanner.jsx';
 import { useLanguage } from './i18n/translations.js';
 
+// Đọc đường dẫn #hash trên thanh địa chỉ trình duyệt để xác định trang đang mở
 function getViewFromHash() {
   if (window.location.hash === '#thuc-don') return 'menu';
   if (window.location.hash === '#don-hang') return 'orders';
@@ -31,6 +38,8 @@ function getViewFromHash() {
 export default function App() {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
+
+  // === TRẠNG THÁI DỮ LIỆU CHÍNH (TRANG HIỆN TẠI, THỰC ĐƠN, GIỎ HÀNG) ===
   const [currentView, setCurrentView] = useState(getViewFromHash);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [drinks, setDrinks] = useState(DEFAULT_DRINKS);
@@ -44,13 +53,14 @@ export default function App() {
     }
   });
 
+  // === TRẠNG THÁI BỘ LỌC & CHẾ ĐỘ SỬA GIÁ NHANH CỦA THỰC ĐƠN ===
   const [activeCategoryId, setActiveCategoryId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('default');
   const [quickPriceMode, setQuickPriceMode] = useState(false);
   const [flashedDrinkId, setFlashedDrinkId] = useState(null);
 
-  // Drawers & Modals
+  // === TRẠNG THÁI ĐÓNG / MỞ CÁC HỘP THOẠI & NGĂN KÉO GIỎ HÀNG ===
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -60,7 +70,7 @@ export default function App() {
   const [authModalState, setAuthModalState] = useState({ open: false, mode: 'login' });
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
-  // Supabase Auth & Account State
+  // === TRẠNG THÁI TÀI KHOẢN, QUYỀN ADMIN & DANH SÁCH ĐƠN HÀNG TỪ SUPABASE ===
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -68,9 +78,10 @@ export default function App() {
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [highlightOrderId, setHighlightOrderId] = useState(null);
 
-  // Toasts
+  // === DANH SÁCH THÔNG BÁO NỔI (TOAST) GÓC DƯỚI MÀN HÌNH ===
   const [toasts, setToasts] = useState([]);
 
+  // Hiển thị thông báo nổi và tự ẩn sau 3.2 giây
   const showToast = useCallback((message, variant = 'success') => {
     const id = `${Date.now()}-${Math.random()}`;
     setToasts((prev) => [...prev, { id, message, variant }]);
@@ -79,18 +90,19 @@ export default function App() {
     }, 3200);
   }, []);
 
+  // Tạo hiệu ứng nhấp nháy nổi bật thẻ món vừa sửa xong
   const flashDrinkCard = useCallback((drinkId) => {
     setFlashedDrinkId(drinkId);
     setTimeout(() => setFlashedDrinkId(null), 900);
   }, []);
 
-  // Sync quick-price body class
+  // Đồng bộ class body khi bật/tắt chế độ sửa giá trực tiếp
   useEffect(() => {
     document.body.classList.toggle('quick-price-active', quickPriceMode);
     return () => document.body.classList.remove('quick-price-active');
   }, [quickPriceMode]);
 
-  // Persist cart in localStorage
+  // Tự động lưu giỏ hàng vào bộ nhớ trình duyệt mỗi khi giỏ thay đổi
   useEffect(() => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
@@ -99,7 +111,7 @@ export default function App() {
     }
   }, [cart]);
 
-  // Hash navigation
+  // Lắng nghe sự kiện đổi #hash trên thanh địa chỉ (bấm nút Back/Forward trình duyệt)
   useEffect(() => {
     const onHashChange = () => {
       setCurrentView(getViewFromHash());
@@ -108,7 +120,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Global Escape handler
+  // Nhấn phím ESC để đóng nhanh các hộp thoại / ngăn kéo đang mở
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -125,7 +137,7 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Fetch menu (categories + drinks) from Supabase
+  // Tải danh mục và toàn bộ thực đơn món nước từ Supabase
   const fetchMenuFromSupabase = useCallback(async () => {
     const [catRes, drinkRes] = await Promise.all([
       supabase.from('categories').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
@@ -140,7 +152,7 @@ export default function App() {
     }
   }, []);
 
-  // Fetch user profile, admin role & orders from Supabase
+  // Tải hồ sơ cá nhân, kiểm tra quyền Admin và tải danh sách đơn hàng từ Supabase
   const fetchUserData = useCallback(async (authUser) => {
     if (!authUser) {
       setProfile(null);
@@ -192,7 +204,7 @@ export default function App() {
     setLoadingOrders(false);
   }, []);
 
-  // Initial load + Auth subscription
+  // Chạy 1 lần khi mở web: tải thực đơn, kiểm tra phiên đăng nhập & xử lý link xác thực/đổi mật khẩu từ email
   useEffect(() => {
     fetchMenuFromSupabase();
 
@@ -242,6 +254,7 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, [fetchMenuFromSupabase, fetchUserData, showToast]);
 
+  // Hàm chuyển giữa 3 màn hình: Trang chủ ('home'), Thực đơn ('menu'), Đơn hàng ('orders')
   const switchView = (viewName, categoryId = null) => {
     const target = viewName === 'menu' ? 'menu' : viewName === 'orders' ? 'orders' : 'home';
     setCurrentView(target);
@@ -257,6 +270,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Kiểm tra quyền Admin trước khi cho phép thêm/sửa/xóa món hoặc duyệt đơn hàng
   const requireAuthForAdmin = (actionLabel) => {
     if (user && isAdmin) return true;
     if (!user) {
@@ -278,7 +292,8 @@ export default function App() {
     return false;
   };
 
-  // Menu Management (Synced with Supabase)
+  // === QUẢN LÝ THỰC ĐƠN (CHỈ ADMIN - ĐỒNG BỘ LÊN SUPABASE) ===
+  // Lưu món mới hoặc cập nhật thông tin món hiện có
   const handleSaveDrink = async (payload) => {
     if (!requireAuthForAdmin('lưu thay đổi thực đơn')) return;
 
@@ -336,6 +351,7 @@ export default function App() {
     }
   };
 
+  // Xóa 1 món nước khỏi thực đơn Supabase
   const handleDeleteDrink = async (drinkId) => {
     if (!requireAuthForAdmin('xóa món')) return;
     const drink = drinks.find((d) => d.id === drinkId);
@@ -353,6 +369,7 @@ export default function App() {
     showToast(`Đã xóa "${drink.name}" khỏi thực đơn.`, 'accent');
   };
 
+  // Cập nhật nhanh giá 1 món trực tiếp trên thẻ món (chế độ Sửa giá nhanh)
   const handleSaveInlinePrice = async (drinkId, rawVal) => {
     if (!requireAuthForAdmin('cập nhật giá')) return false;
     if (!Number.isFinite(rawVal) || rawVal < 1000) {
@@ -383,6 +400,7 @@ export default function App() {
     return true;
   };
 
+  // Tăng hoặc giảm giá hàng loạt cho tất cả món đang hiển thị
   const handleBulkPriceDelta = async (delta, targetDrinks) => {
     if (!requireAuthForAdmin('chỉnh giá hàng loạt')) return;
     if (!targetDrinks || targetDrinks.length === 0) return;
@@ -419,6 +437,7 @@ export default function App() {
     showToast(`Đã điều chỉnh ${label} cho ${updates.length} đồ uống`);
   };
 
+  // Tạo loại nước (danh mục) mới lên Supabase
   const handleSaveCategory = async ({ name, icon }) => {
     if (!requireAuthForAdmin('thêm loại nước mới')) return;
     const baseId = slugify(name);
@@ -446,7 +465,8 @@ export default function App() {
     showToast(`Đã thêm loại nước "${name}"`);
   };
 
-  // Cart & Checkout (Orders persisted in Supabase)
+  // === QUẢN LÝ GIỎ HÀNG & ĐẶT ĐƠN HÀNG (LƯU LÊN SUPABASE) ===
+  // Thêm ly nước đã chọn size/đường/đá/topping vào giỏ (tự gộp số lượng nếu trùng y hệt)
   const handleAddToCart = (cartItem) => {
     setCart((prev) => {
       const existingIdx = prev.findIndex(
@@ -472,10 +492,12 @@ export default function App() {
     );
   };
 
+  // Xóa 1 dòng khỏi giỏ hàng
   const handleRemoveCartItem = (index) => {
     setCart((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Tăng/giảm số lượng ly trong giỏ hàng (nếu về 0 thì tự xóa)
   const handleChangeCartQty = (index, delta) => {
     setCart((prev) =>
       prev
@@ -484,6 +506,7 @@ export default function App() {
     );
   };
 
+  // Gửi đơn hàng lên bảng orders trên Supabase & lưu lại SĐT/địa chỉ vào hồ sơ khách
   const handleCheckout = async (deliveryInfo) => {
     if (cart.length === 0 || checkingOut) return false;
     const total = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
@@ -573,6 +596,7 @@ export default function App() {
     }
   };
 
+  // Hủy đơn hàng kèm lý do hủy (khách chỉ hủy được đơn đang chờ xác nhận)
   const handleCancelOrder = async (orderId, orderCode, cancelReason = '') => {
     if (!user) return;
     const cleanReason = String(cancelReason || '').trim();
@@ -608,6 +632,7 @@ export default function App() {
     showToast(isEn ? `Cancelled Order #${orderCode}.` : `Đã hủy Đơn #${orderCode}.`, 'accent');
   };
 
+  // Admin chuyển trạng thái đơn hàng (Chờ xác nhận / Đang pha chế / Hoàn thành / Đã hủy kèm lý do)
   const handleAdminUpdateOrderStatus = async (
     orderId,
     orderCode,
@@ -652,6 +677,7 @@ export default function App() {
     );
   };
 
+  // Đặt lại toàn bộ các ly nước từ 1 đơn hàng cũ vào giỏ hàng hiện tại
   const handleReorder = (items, orderCode) => {
     if (!Array.isArray(items) || items.length === 0) return;
     setCart((prev) => {
@@ -692,6 +718,7 @@ export default function App() {
     );
   };
 
+  // Đăng xuất khỏi tài khoản Supabase hiện tại
   const handleLogout = async () => {
     const name = profile?.full_name || user?.email || '';
     await supabase.auth.signOut();
@@ -707,6 +734,7 @@ export default function App() {
     );
   };
 
+  // Tính tổng số ly trong giỏ & tổng số đơn đang chờ xác nhận (hiển thị trên Header)
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
   const pendingOrdersCount = orders.filter((o) => !o.status || o.status === 'pending').length;
   const editingDrink = drinkModalState.drinkId
@@ -719,6 +747,7 @@ export default function App() {
 
   return (
     <>
+      {/* Lớp nền tối mờ phía sau khi mở menu danh mục trên điện thoại */}
       <div
         id="sidebarBackdrop"
         className={`backdrop ${mobileSidebarOpen ? 'show' : ''}`}
@@ -726,6 +755,7 @@ export default function App() {
         onClick={() => setMobileSidebarOpen(false)}
       />
 
+      {/* Thanh tiêu đề trên cùng (Logo, Tab điều hướng, Nút VI/EN, Tài khoản, Giỏ hàng) */}
       <Header
         currentView={currentView}
         onSwitchView={(v) => switchView(v)}
@@ -743,6 +773,7 @@ export default function App() {
         onLogout={handleLogout}
       />
 
+      {/* Hiển thị trang tương ứng: Trang chủ / Đơn hàng / Thực đơn */}
       {currentView === 'home' ? (
         <HomeView
           isActive={currentView === 'home'}
@@ -807,6 +838,7 @@ export default function App() {
         />
       )}
 
+      {/* Các hộp thoại (Modal) và Ngăn kéo Giỏ hàng */}
       <DrinkModal
         isOpen={drinkModalState.open}
         editingDrink={editingDrink}
@@ -861,8 +893,10 @@ export default function App() {
         onLogout={handleLogout}
       />
 
+      {/* Thanh gợi ý cài đặt ứng dụng PWA trên điện thoại */}
       <InstallAppBanner onToast={showToast} />
 
+      {/* Khu vực hiển thị các thông báo nổi (Toast) */}
       <div id="toastContainer" className="toast-container" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.variant === 'accent' ? 'toast-accent' : ''}`}>

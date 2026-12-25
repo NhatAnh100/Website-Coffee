@@ -1,7 +1,15 @@
+/**
+ * HỆ THỐNG SONG NGỮ TIẾNG VIỆT / TIẾNG ANH (VI | EN)
+ * - Chứa toàn bộ từ điển chữ hiển thị trên website cho cả Tiếng Việt (vi) và Tiếng Anh (en)
+ * - Cung cấp LanguageProvider & hook useLanguage() để mọi trang/component tự đổi ngôn ngữ tức thì
+ * - Lưu ngôn ngữ người dùng đã chọn vào localStorage để mở lại web vẫn nhớ
+ */
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
+// Khóa lưu ngôn ngữ đang chọn trong trình duyệt
 const LANG_STORAGE_KEY = 'ha_phuong_tea_lang_v1';
 
+// Bản dịch Tiếng Anh cho các loại nước mặc định
 const DEFAULT_CATEGORY_EN = {
   'tra-sua': {
     name: 'Milk Tea',
@@ -25,6 +33,7 @@ const DEFAULT_CATEGORY_EN = {
   }
 };
 
+// Bản dịch Tiếng Anh cho 8 món nước mặc định ban đầu
 const DEFAULT_DRINK_EN = {
   'drink-1': {
     name: 'Brown Sugar Boba Milk Tea',
@@ -60,6 +69,7 @@ const DEFAULT_DRINK_EN = {
   }
 };
 
+// Bản dịch Tiếng Anh cho các nhãn nổi bật, mức đường, mức đá và topping
 const BADGE_EN = {
   'Best Seller': 'Best Seller',
   'Mới': 'New',
@@ -89,6 +99,7 @@ const TOPPING_EN = {
   'Pudding trứng mềm': 'Silky egg pudding'
 };
 
+// Bộ từ điển toàn bộ câu chữ trên giao diện (vi: Tiếng Việt, en: Tiếng Anh)
 export const TRANSLATIONS = {
   vi: {
     pageTitle: 'Hà Phương Tea — Trà Sữa & Đồ Uống Thủ Công',
@@ -741,9 +752,12 @@ export const TRANSLATIONS = {
   }
 };
 
+// Context lưu trạng thái ngôn ngữ chung toàn ứng dụng
 const LanguageContext = createContext(null);
 
+// Provider bọc ngoài <App />: quản lý ngôn ngữ hiện tại và cung cấp các hàm dịch t(), localizeDrink()...
 export function LanguageProvider({ children }) {
+  // Khôi phục ngôn ngữ đã lưu trước đó (mặc định là Tiếng Việt 'vi')
   const [lang, setLangState] = useState(() => {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
@@ -753,6 +767,7 @@ export function LanguageProvider({ children }) {
     }
   });
 
+  // Cập nhật thuộc tính lang của trang web, tiêu đề tab trình duyệt và lưu lại vào localStorage
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = TRANSLATIONS[lang].pageTitle;
@@ -763,10 +778,12 @@ export function LanguageProvider({ children }) {
     }
   }, [lang]);
 
+  // Hàm chuyển đổi giữa 'vi' và 'en'
   const setLang = (next) => {
     setLangState(next === 'en' ? 'en' : 'vi');
   };
 
+  // Hàm tra từ điển theo khóa (hỗ trợ thay biến động như {count}, {code}...)
   const t = (key, vars = null) => {
     let text = TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.vi[key] ?? key;
     if (vars) {
@@ -777,12 +794,14 @@ export function LanguageProvider({ children }) {
     return text;
   };
 
+  // Dịch tên & mô tả danh mục nước nếu đang bật Tiếng Anh
   const localizeCategory = (cat) => {
     if (!cat || lang !== 'en') return cat;
     const en = DEFAULT_CATEGORY_EN[cat.id];
     return en ? { ...cat, name: en.name, desc: en.desc } : cat;
   };
 
+  // Dịch tên, mô tả và badge của món nước nếu đang bật Tiếng Anh
   const localizeDrink = (drink) => {
     if (!drink || lang !== 'en') return drink;
     const en = DEFAULT_DRINK_EN[drink.id];
@@ -794,6 +813,7 @@ export function LanguageProvider({ children }) {
     };
   };
 
+  // Dịch tùy chọn đường / đá / topping nếu đang bật Tiếng Anh
   const localizeOption = (val) => {
     if (lang !== 'en') return val;
     return SUGAR_EN[val] || ICE_EN[val] || TOPPING_EN[val] || val;
@@ -806,6 +826,7 @@ export function LanguageProvider({ children }) {
   );
 }
 
+// Hook để các component con gọi nhanh: const { lang, setLang, t } = useLanguage()
 export function useLanguage() {
   const ctx = useContext(LanguageContext);
   if (!ctx) throw new Error('useLanguage must be used within LanguageProvider');

@@ -1,3 +1,9 @@
+/**
+ * BANNER TRƯỢT QUẢNG CÁO MÓN NỔI BẬT VÒNG LẶP VÔ TẬN (PROMOCAROUSEL.JSX)
+ * - Tự động trượt nối tiếp các món nổi bật đầu trang Thực đơn
+ * - Dùng kỹ thuật nhân bản slide đầu & slide cuối để trượt từ trang cuối -> trang đầu nối tiếp liền mạch (không tua ngược)
+ * - Hỗ trợ bấm mũi tên Trái/Phải, bấm chấm tròn, tạm dừng khi rê chuột và vuốt ngang trên điện thoại
+ */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROMO_INTERVAL_MS, formatVND, getPromoDrinks } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
@@ -8,7 +14,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
   const slideCount = slides.length;
   const hasLoop = slideCount > 1;
 
-  // Extended track: [lastClone, ...slides, firstClone] for seamless infinite looping
+  // Tạo dải slide mở rộng: [bản sao slide cuối, ...các slide thật, bản sao slide đầu] để chạy vòng lặp vô tận
   const extendedSlides = useMemo(() => {
     if (!hasLoop) return slides;
     return [slides[slideCount - 1], ...slides, slides[0]];
@@ -19,13 +25,13 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
   const [paused, setPaused] = useState(false);
   const touchStartXRef = useRef(null);
 
-  // Reset position safely if number of slides changes
+  // Đưa vị trí trượt về đầu an toàn nếu số lượng món nổi bật thay đổi
   useEffect(() => {
     setWithTransition(false);
     setTrackIndex(hasLoop ? 1 : 0);
   }, [hasLoop, slideCount]);
 
-  // Re-enable CSS transition after an instant clone-to-real snap paints
+  // Bật lại hiệu ứng trượt mượt ngay sau khi đã nhảy ngầm từ slide bản sao về slide thật
   useEffect(() => {
     if (withTransition) return undefined;
     let raf1 = 0;
@@ -41,7 +47,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
     };
   }, [withTransition]);
 
-  // Fallback snap if browser tab was backgrounded and transitionend didn't fire
+  // Dự phòng tự nhảy về slide thật nếu người dùng chuyển tab trình duyệt làm trình duyệt bỏ qua sự kiện transitionend
   useEffect(() => {
     if (!hasLoop) return undefined;
     if (trackIndex !== 0 && trackIndex !== slideCount + 1) return undefined;
@@ -52,7 +58,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
     return () => clearTimeout(fallbackTimer);
   }, [hasLoop, trackIndex, slideCount]);
 
-  // Continuous forward auto-advance (never rewinds!)
+  // Tự động trượt tiến tới slide tiếp theo liên tục sau mỗi 3 giây (không bao giờ tua ngược)
   useEffect(() => {
     if (!isActive || paused || !hasLoop) return undefined;
     const timer = setInterval(() => {
@@ -82,6 +88,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
     return { text: t('promoDefault'), cls: '', chip: t('promoDefaultChip') };
   };
 
+  // Chuyển sang slide kế tiếp (+1) hoặc slide trước đó (-1)
   const step = (delta) => {
     if (!hasLoop || !withTransition) return;
     // Wait until a clone slide finishes snapping before stepping further out of bounds
@@ -96,6 +103,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
     setTrackIndex(idx + 1);
   };
 
+  // Khi trượt xong tới slide bản sao ở hai đầu, nhảy ngầm không hiệu ứng về slide thật tương ứng
   const handleTrackTransitionEnd = (e) => {
     if (!hasLoop || e.target !== e.currentTarget || e.propertyName !== 'transform') return;
     if (trackIndex === slideCount + 1) {
@@ -107,6 +115,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
     }
   };
 
+  // Xử lý vuốt ngang bằng ngón tay trên điện thoại
   const handleTouchStart = (e) => {
     if (e.touches && e.touches.length === 1) {
       touchStartXRef.current = e.touches[0].clientX;

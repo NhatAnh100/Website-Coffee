@@ -1,12 +1,20 @@
+/**
+ * HỘP THOẠI ĐĂNG NHẬP, ĐĂNG KÝ, XÁC THỰC MÃ OTP & QUÊN MẬT KHẨU (AUTHMODAL.JSX)
+ * - Hỗ trợ 5 màn hình: Đăng nhập (login), Đăng ký (register), Nhập mã OTP (verify-otp),
+ *   Quên mật khẩu (forgot) và Đặt mật khẩu mới (reset)
+ * - Ô nhập mật khẩu ở phần Đăng ký & Đặt lại tắt gợi ý tạo mật khẩu tự động của Chrome để người dùng tự gõ
+ */
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { useLanguage } from '../i18n/translations.js';
 
+// Kiểm tra trình duyệt có hỗ trợ che mật khẩu bằng CSS (-webkit-text-security) để chặn popup gợi ý mật khẩu mạnh của Chrome
 const SUPPORTS_TEXT_SECURITY =
   typeof CSS !== 'undefined' &&
   typeof CSS.supports === 'function' &&
   CSS.supports('-webkit-text-security', 'disc');
 
+// Dịch các thông báo lỗi tiếng Anh từ Supabase Auth sang câu chữ dễ hiểu (hỗ trợ cả VI & EN)
 function translateSupabaseAuthError(message, lang = 'vi') {
   const msg = String(message || '').toLowerCase();
   if (lang === 'en') {
@@ -54,12 +62,12 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Login fields
+  // === DỮ LIỆU FORM ĐĂNG NHẬP ===
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPw, setShowLoginPw] = useState(false);
 
-  // Register fields
+  // === DỮ LIỆU FORM ĐĂNG KÝ TÀI KHOẢN MỚI ===
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
@@ -68,18 +76,19 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const [showRegPw, setShowRegPw] = useState(false);
   const [showRegConfirm, setShowRegConfirm] = useState(false);
 
-  // Forgot / Reset password fields
+  // === DỮ LIỆU FORM QUÊN MẬT KHẨU / ĐẶT MẬT KHẨU MỚI ===
   const [forgotEmail, setForgotEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPw, setShowNewPw] = useState(false);
 
-  // OTP Verification fields
+  // === DỮ LIỆU MÀN HÌNH XÁC THỰC MÃ OTP GỬI VỀ GMAIL ===
   const [otpEmail, setOtpEmail] = useState('');
   const [otpMeta, setOtpMeta] = useState({ fullName: '', phone: '' });
   const [otpCode, setOtpCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
 
+  // Đếm ngược 60 giây trước khi cho bấm "Gửi lại mã OTP"
   useEffect(() => {
     if (resendCooldown <= 0) return undefined;
     const timer = setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
@@ -111,6 +120,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     setNeedsResendEmail('');
   };
 
+  // Gửi lại mã xác thực OTP về email đăng ký
   const handleResendConfirmation = async (targetEmailOverride = '') => {
     const targetEmail = (targetEmailOverride || otpEmail || needsResendEmail || '').trim().toLowerCase();
     if (!targetEmail || resending || resendCooldown > 0) return;
@@ -140,6 +150,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     }
   };
 
+  // Kiểm tra mã OTP (6–8 chữ số) người dùng nhập vào để kích hoạt tài khoản trên Supabase
   const handleVerifyOtpSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -191,6 +202,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     }
   };
 
+  // Xử lý đăng nhập bằng Email & Mật khẩu
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
@@ -239,6 +251,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     }
   };
 
+  // Xử lý đăng ký tài khoản mới và chuyển sang màn hình nhập mã OTP
   const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
@@ -324,6 +337,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     }
   };
 
+  // Gửi email chứa link đặt lại mật khẩu
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -352,6 +366,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     }
   };
 
+  // Lưu mật khẩu mới sau khi người dùng mở link khôi phục từ email
   const handleResetPasswordSubmit = async (e) => {
     e.preventDefault();
     setError('');

@@ -1,7 +1,15 @@
+/**
+ * TRANG DANH SÁCH & QUẢN LÝ ĐƠN HÀNG (ORDERSVIEW.JSX)
+ * - Với Khách hàng: xem các đơn đã đặt, tiến độ đơn hàng, hủy đơn (kèm lý do) khi đang chờ xác nhận, hoặc đặt lại đơn cũ
+ * - Với Admin: xem 4 thẻ thống kê màu đặc trưng (Tổng đơn, Chờ xác nhận, Đang pha chế, Doanh thu), lọc theo Năm/Tháng/Ngày,
+ *   lọc theo trạng thái, duyệt đơn / đổi trạng thái và ghi lý do hủy đơn
+ * - Hỗ trợ phân trang gọn gàng (10 đơn, 20 đơn hoặc Tất cả)
+ */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDateVi, formatVND } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
 
+// Tính số ngày tối đa trong 1 tháng (28/29/30/31) cho bộ lọc Ngày
 function getDaysInMonth(year, month) {
   if (!month) return 31;
   const y = year ? Number(year) : new Date().getFullYear();
@@ -36,6 +44,7 @@ export default function OrdersView({
   const [cancelReasonErr, setCancelReasonErr] = useState('');
   const listTopRef = useRef(null);
 
+  // Cấu hình nhãn, màu sắc, biểu tượng và câu thông báo trạng thái cho từng loại trạng thái đơn
   const STATUS_META = {
     pending: {
       label: t('statusPending'),
@@ -63,6 +72,7 @@ export default function OrdersView({
     }
   };
 
+  // Danh sách gợi ý nhanh lý do hủy đơn (riêng cho Admin và riêng cho Khách hàng)
   const CANCEL_PRESETS = isAdmin
     ? lang === 'en'
       ? [
@@ -122,6 +132,7 @@ export default function OrdersView({
 
   const maxDays = getDaysInMonth(yearFilter, monthFilter);
 
+  // Bước lọc 1: lọc đơn hàng theo Năm / Tháng / Ngày và từ khóa tìm kiếm (mã đơn, SĐT, địa chỉ, lý do hủy...)
   const dateFilteredOrders = useMemo(() => {
     return orders.filter((order) => {
       if (yearFilter || monthFilter || dayFilter) {
@@ -299,6 +310,7 @@ export default function OrdersView({
     if (dayFilter && Number(dayFilter) > nextMax) setDayFilter('');
   };
 
+  // Mở hộp thoại nhập/sửa lý do hủy đơn
   const openCancelModal = (order, mode = 'cancel') => {
     setCancelModalOrder(order);
     setCancelModalMode(mode);
@@ -312,6 +324,7 @@ export default function OrdersView({
     setCancelReasonErr('');
   };
 
+  // Xác nhận gửi lý do hủy đơn lên Supabase (bắt buộc tối thiểu 3 ký tự)
   const handleConfirmCancelSubmit = async (e) => {
     e.preventDefault();
     if (!cancelModalOrder) return;
@@ -341,6 +354,7 @@ export default function OrdersView({
     }
   };
 
+  // Xử lý khi Admin đổi trạng thái đơn (nếu chọn "Đã hủy" sẽ mở hộp thoại bắt buộc nhập lý do)
   const handleStatusChange = async (order, nextStatus) => {
     if (!onAdminUpdateStatus || order.status === nextStatus) return;
     if (nextStatus === 'cancelled') {
@@ -417,6 +431,7 @@ export default function OrdersView({
           </section>
         ) : (
           <>
+            {/* 1. BỐN THẺ THỐNG KÊ MÀU ĐẶC TRƯNG (CHỈ HIỂN THỊ VỚI ADMIN) */}
             {isAdmin && (
               <section className="admin-stats-grid" aria-label="Order statistics">
                 <div className="admin-stat-card is-total">
@@ -454,6 +469,7 @@ export default function OrdersView({
               </section>
             )}
 
+            {/* 2. KHUNG TÌM KIẾM, LỌC THEO NĂM/THÁNG/NGÀY VÀ CÁC TAB TRẠNG THÁI */}
             <section ref={listTopRef} className="orders-filter-panel">
               <div className="orders-filter-row-main">
                 <div className="orders-search-box">
@@ -639,6 +655,7 @@ export default function OrdersView({
                         </div>
                       </div>
 
+                      {/* Dải thông báo tiến độ đơn hàng (và lý do hủy nếu đơn đã bị hủy) */}
                       <div className={`order-status-banner ${statusInfo.cls}`}>
                         <span className="order-status-banner-icon" aria-hidden="true">
                           {statusInfo.icon}
@@ -855,6 +872,7 @@ export default function OrdersView({
               </section>
             )}
 
+            {/* 3. THANH PHÂN TRANG (10 / 20 / TẤT CẢ & CHUYỂN SỐ TRANG) */}
             {totalFiltered > 0 && (
               <nav className="orders-pagination" aria-label="Pagination">
                 <div className="orders-pagination-left">
@@ -926,6 +944,7 @@ export default function OrdersView({
         )}
       </div>
 
+      {/* 4. HỘP THOẠI NHẬP / CHỌN NHANH LÝ DO HỦY ĐƠN */}
       {cancelModalOrder && (
         <div
           className="modal-overlay"

@@ -1,3 +1,10 @@
+/**
+ * TRANG CHỦ GIỚI THIỆU QUÁN (HOMEVIEW.JSX)
+ * - Phần mở đầu (Hero) với lời giới thiệu, nút Đặt nước ngay và mô hình ly trà sữa trân châu lắc được
+ * - Danh sách 4 món nước nổi bật để khách bấm chọn đặt nhanh
+ * - Lưới các danh mục đồ uống (bấm vào sẽ mở thẳng danh mục đó trong Thực đơn)
+ * - Chân trang (Footer) hiển thị địa chỉ quán & hotline đặt nước
+ */
 import React, { useRef } from 'react';
 import BobaCupCanvas from './BobaCupCanvas.jsx';
 import { formatVND, getBadgeClass, getPromoDrinks } from '../data/defaults.js';
@@ -12,9 +19,11 @@ export default function HomeView({
   onOrderDrink
 }) {
   const { lang, t, localizeCategory, localizeDrink } = useLanguage();
+  // Lấy 4 món nổi bật nhất để hiển thị ở mục "Món nước nổi bật"
   const featuredSectionRef = useRef(null);
   const featured = getPromoDrinks(drinks).slice(0, 4);
 
+  // Tìm tên danh mục theo ID (có dịch sang Tiếng Anh nếu đang bật EN)
   const getCategoryName = (catId) => {
     const cat = categories.find((c) => c.id === catId);
     return cat ? localizeCategory(cat).name : lang === 'en' ? 'Drink' : 'Đồ uống';
@@ -22,6 +31,7 @@ export default function HomeView({
 
   return (
     <div id="homeView" className="home-view">
+      {/* 1. KHU VỰC MỞ ĐẦU (HERO): Tiêu đề, nút đặt nước, 3 điểm nổi bật và ly trà sữa tương tác */}
       <section className="landing-hero">
         <div className="landing-hero-overlay" />
         <div className="landing-hero-inner">
@@ -103,6 +113,7 @@ export default function HomeView({
         </div>
       </section>
 
+      {/* 2. KHU VỰC CÁC MÓN NƯỚC NỔI BẬT (4 MÓN HOT NHẤT) */}
       <section ref={featuredSectionRef} id="homeFeaturedSection" className="landing-section">
         <div className="landing-container">
           <div className="landing-section-head">
@@ -196,6 +207,7 @@ export default function HomeView({
         </div>
       </section>
 
+      {/* 3. KHU VỰC KHÁM PHÁ CÁC LOẠI THỨC UỐNG THEO DANH MỤC */}
       <section className="landing-section landing-section-tinted">
         <div className="landing-container">
           <div className="landing-section-head">
@@ -232,6 +244,7 @@ export default function HomeView({
         </div>
       </section>
 
+      {/* 4. CHÂN TRANG (FOOTER): Tên quán, Địa chỉ quán và Số hotline đặt nước */}
       <footer className="site-footer">
         <div className="landing-container site-footer-inner">
           <div className="footer-brand-col">

@@ -1,8 +1,15 @@
+/**
+ * HỘP THOẠI THÔNG TIN TÀI KHOẢN & PHÂN QUYỀN ADMIN (ACCOUNTMODAL.JSX)
+ * - Tab "Thông tin": xem mã thành viên (ID001, ID002...), sửa họ tên, SĐT và địa chỉ giao hàng mặc định
+ * - Tab "Đổi mật khẩu": đổi mật khẩu đăng nhập mới trực tiếp trên web
+ * - Tab "Quản lý Admin" (chỉ hiện với Admin): xem danh sách thành viên và cấp / gỡ quyền Admin bằng email
+ */
 import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { formatDateVi, getUserInitial } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
 
+// Kiểm tra hỗ trợ che mật khẩu bằng CSS để tắt popup tạo mật khẩu tự động của Chrome
 const SUPPORTS_TEXT_SECURITY =
   typeof CSS !== 'undefined' &&
   typeof CSS.supports === 'function' &&
@@ -39,6 +46,7 @@ export default function AccountModal({
 
   const [error, setError] = useState('');
 
+  // Tải danh sách toàn bộ thành viên & ai đang có quyền Admin (chỉ gọi khi Admin mở tab Quản lý Admin)
   const fetchMembersAndAdmins = useCallback(async () => {
     if (!isAdmin) return;
     setLoadingMembers(true);
@@ -91,6 +99,7 @@ export default function AccountModal({
   const userCode = profile?.user_code || '';
   const joinedAt = profile?.created_at || user?.created_at;
 
+  // Lưu thay đổi hồ sơ cá nhân (Họ tên, SĐT, Địa chỉ mặc định) lên bảng profiles Supabase
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     setError('');
@@ -139,6 +148,7 @@ export default function AccountModal({
     }
   };
 
+  // Đổi mật khẩu mới cho tài khoản đang đăng nhập
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setError('');
@@ -169,6 +179,7 @@ export default function AccountModal({
     }
   };
 
+  // Cấp quyền Quản trị viên (Admin) cho 1 thành viên
   const grantAdminToMember = async (member) => {
     setError('');
     setBusyAdminId(member.id);
@@ -189,6 +200,7 @@ export default function AccountModal({
     }
   };
 
+  // Gỡ quyền Quản trị viên (Admin) của 1 thành viên (không cho tự gỡ chính mình)
   const revokeAdminFromMember = async (member) => {
     if (member.id === user.id) return;
     if (!window.confirm(`Bạn có chắc muốn gỡ quyền Admin của ${member.email}?`)) return;
@@ -214,6 +226,7 @@ export default function AccountModal({
     }
   };
 
+  // Tìm thành viên theo email nhập vào và cấp quyền Admin nhanh
   const handleAddAdminByEmail = async (e) => {
     e.preventDefault();
     setError('');

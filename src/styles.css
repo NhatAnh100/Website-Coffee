@@ -1,8 +1,17 @@
 /* ============================================================
-   Hà Phương Tea — Modern Artisan Beverage & Milk Tea Storefront
-   Warm Cream Canvas + Espresso Ink + Caramel Terracotta Accent
+   HÀ PHƯƠNG TEA — BẢNG ĐỊNH DẠNG GIAO DIỆN TOÀN WEBSITE (CSS)
+   Tông màu chủ đạo: Kem ấm (#FAF7F2) + Nâu Espresso + Cam Caramel (#C46334)
+   Gồm các nhóm giao diện chính:
+   - Biến màu sắc, bo góc & đổ bóng (:root)
+   - Thanh tiêu đề trên cùng (Header, Tab điều hướng, Nút VI/EN, Tài khoản)
+   - Trang chủ (Hero, Ly trà sữa Canvas, Món nổi bật, Danh mục, Footer)
+   - Trang Thực đơn (Sidebar danh mục, Banner trượt, Thẻ món nước, Sửa giá nhanh)
+   - Trang Đơn hàng (4 thẻ thống kê màu, Bộ lọc ngày/trạng thái, Thẻ đơn, Phân trang)
+   - Hộp thoại (Đăng nhập/OTP, Tài khoản/Admin, Chọn món, Giỏ hàng, Lý do hủy đơn)
+   - Tự co giãn đẹp trên điện thoại & máy tính bảng (@media responsive)
    ============================================================ */
 
+/* Khai báo các biến màu sắc, đổ bóng và bo góc dùng chung toàn web */
 :root {
   --bg-canvas: #FAF7F2;
   --bg-surface: #FFFFFF;

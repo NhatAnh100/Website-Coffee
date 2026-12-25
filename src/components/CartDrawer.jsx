@@ -1,3 +1,9 @@
+/**
+ * NGĂN KÉO GIỎ HÀNG & FORM THÔNG TIN GIAO HÀNG (CARTDRAWER.JSX)
+ * - Bước 1 (cart): hiển thị các ly nước đã chọn, tăng/giảm số lượng, xóa món và tính tạm tính
+ * - Bước 2 (checkout): nhập tên người nhận, SĐT, địa chỉ giao hàng, chọn thanh toán (Tiền mặt / Chuyển khoản) và ghi chú
+ * - Tự điền sẵn tên/SĐT/địa chỉ từ hồ sơ tài khoản nếu khách đã đăng nhập
+ */
 import React, { useEffect, useState } from 'react';
 import { formatVND } from '../data/defaults.js';
 import { useLanguage } from '../i18n/translations.js';
@@ -22,6 +28,7 @@ export default function CartDrawer({
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState('');
 
+  // Khi mở giỏ hàng: tự điền sẵn thông tin người nhận từ hồ sơ Supabase nếu đã đăng nhập
   useEffect(() => {
     if (!isOpen) {
       setStep('cart');
@@ -41,6 +48,7 @@ export default function CartDrawer({
     setDeliveryAddress((prev) => prev || defaultAddress);
   }, [isOpen, user, profile]);
 
+  // Nếu khách xóa hết món khi đang ở bước nhập giao hàng -> tự quay lại bước xem giỏ hàng
   useEffect(() => {
     if (cart.length === 0 && step === 'checkout') {
       setStep('cart');
@@ -50,6 +58,7 @@ export default function CartDrawer({
   const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
 
+  // Kiểm tra dữ liệu người nhận (họ tên, SĐT, địa chỉ) rồi gửi đơn hàng lên Supabase
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -126,6 +135,7 @@ export default function CartDrawer({
           </button>
         </div>
 
+        {/* Bước 1: Danh sách các món trong giỏ hàng | Bước 2: Form nhập thông tin giao hàng */}
         {step === 'cart' ? (
           <>
             <div id="cartItemsContainer" className="cart-items">

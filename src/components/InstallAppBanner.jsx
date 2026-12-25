@@ -1,6 +1,12 @@
+/**
+ * THANH GỢI Ý CÀI ĐẶT ỨNG DỤNG PWA LÊN ĐIỆN THOẠI (INSTALLAPPBANNER.JSX)
+ * - Tự nhận diện trình duyệt Android/Chrome (bật popup cài trực tiếp) hoặc iPhone/Safari (hiện hướng dẫn 3 bước)
+ * - Tự ẩn đi nếu người dùng đã mở web dưới dạng App toàn màn hình (standalone)
+ */
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../i18n/translations.js';
 
+// Kiểm tra xem web có đang chạy như ứng dụng cài ngoài màn hình chính (PWA) hay không
 function isRunningStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -8,6 +14,7 @@ function isRunningStandalone() {
   );
 }
 
+// Kiểm tra xem thiết bị có phải iPhone / iPad (iOS) không
 function isIosDevice() {
   return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
 }
@@ -27,6 +34,7 @@ export default function InstallAppBanner({ onToast }) {
 
   const isIos = isIosDevice();
 
+  // Lắng nghe sự kiện trình duyệt cho phép cài PWA và sự kiện cài hoàn tất
   useEffect(() => {
     const onBeforeInstall = (e) => {
       e.preventDefault();
@@ -51,6 +59,7 @@ export default function InstallAppBanner({ onToast }) {
 
   const canShowBanner = !dismissed && (Boolean(deferredPrompt) || isIos);
 
+  // Bấm nút "Cài ngay": gọi hộp thoại cài của Android/Chrome hoặc mở hướng dẫn cho iPhone
   const handleInstallClick = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
