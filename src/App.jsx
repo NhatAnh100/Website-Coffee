@@ -20,6 +20,7 @@ import CartDrawer from './components/CartDrawer.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import AccountModal from './components/AccountModal.jsx';
 import InstallAppBanner from './components/InstallAppBanner.jsx';
+import { useLanguage } from './i18n/translations.js';
 
 function getViewFromHash() {
   if (window.location.hash === '#thuc-don') return 'menu';
@@ -28,6 +29,8 @@ function getViewFromHash() {
 }
 
 export default function App() {
+  const { lang } = useLanguage();
+  const isEn = lang === 'en';
   const [currentView, setCurrentView] = useState(getViewFromHash);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [drinks, setDrinks] = useState(DEFAULT_DRINKS);
@@ -257,11 +260,21 @@ export default function App() {
   const requireAuthForAdmin = (actionLabel) => {
     if (user && isAdmin) return true;
     if (!user) {
-      showToast(`Vui lòng đăng nhập bằng tài khoản Admin để ${actionLabel}.`, 'accent');
+      showToast(
+        isEn
+          ? 'Please sign in with an Admin account to perform this action.'
+          : `Vui lòng đăng nhập bằng tài khoản Admin để ${actionLabel}.`,
+        'accent'
+      );
       setAuthModalState({ open: true, mode: 'login' });
       return false;
     }
-    showToast(`Chỉ tài khoản Quản trị viên (Admin) mới có quyền ${actionLabel}.`, 'accent');
+    showToast(
+      isEn
+        ? 'Only Admin accounts have permission for this action.'
+        : `Chỉ tài khoản Quản trị viên (Admin) mới có quyền ${actionLabel}.`,
+      'accent'
+    );
     return false;
   };
 
@@ -452,7 +465,11 @@ export default function App() {
       return [...prev, cartItem];
     });
     setOrderDrinkId(null);
-    showToast(`Đã thêm ${cartItem.qty} ly "${cartItem.name}" vào giỏ hàng`);
+    showToast(
+      isEn
+        ? `Added ${cartItem.qty}x "${cartItem.name}" to cart`
+        : `Đã thêm ${cartItem.qty} ly "${cartItem.name}" vào giỏ hàng`
+    );
   };
 
   const handleRemoveCartItem = (index) => {
@@ -544,9 +561,11 @@ export default function App() {
         setTimeout(() => setHighlightOrderId(null), 2600);
       }
       const codeLabel = createdCode ? ` #${createdCode}` : '';
-      const customerNote = user ? ` cho ${customerName}` : '';
+      const customerNote = user ? (isEn ? ` for ${customerName}` : ` cho ${customerName}`) : '';
       showToast(
-        `Đặt hàng thành công${codeLabel} (${count} ly • ${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`
+        isEn
+          ? `Order placed${codeLabel} (${count} cup${count > 1 ? 's' : ''} • ${formatVND(total)})${customerNote}! We are preparing your drinks.`
+          : `Đặt hàng thành công${codeLabel} (${count} ly • ${formatVND(total)})${customerNote}! Quán đang chuẩn bị nước cho bạn.`
       );
       return true;
     } finally {
@@ -570,7 +589,7 @@ export default function App() {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o))
     );
-    showToast(`Đã hủy Đơn #${orderCode}.`, 'accent');
+    showToast(isEn ? `Cancelled Order #${orderCode}.` : `Đã hủy Đơn #${orderCode}.`, 'accent');
   };
 
   const handleAdminUpdateOrderStatus = async (orderId, orderCode, nextStatus, statusLabel) => {
@@ -581,14 +600,21 @@ export default function App() {
       .eq('id', orderId);
 
     if (error) {
-      showToast(`Không thể cập nhật trạng thái: ${error.message}`, 'accent');
+      showToast(
+        isEn ? `Could not update status: ${error.message}` : `Không thể cập nhật trạng thái: ${error.message}`,
+        'accent'
+      );
       return;
     }
 
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
     );
-    showToast(`Đơn #${orderCode} đã chuyển sang "${statusLabel}"!`);
+    showToast(
+      isEn
+        ? `Order #${orderCode} updated to "${statusLabel}"!`
+        : `Đơn #${orderCode} đã chuyển sang "${statusLabel}"!`
+    );
   };
 
   const handleReorder = (items, orderCode) => {
@@ -624,14 +650,26 @@ export default function App() {
       return next;
     });
     setCartOpen(true);
-    showToast(`Đã thêm lại món từ Đơn #${orderCode} vào giỏ hàng!`);
+    showToast(
+      isEn
+        ? `Added items from Order #${orderCode} back to cart!`
+        : `Đã thêm lại món từ Đơn #${orderCode} vào giỏ hàng!`
+    );
   };
 
   const handleLogout = async () => {
     const name = profile?.full_name || user?.email || '';
     await supabase.auth.signOut();
     setAccountModalOpen(false);
-    showToast(name ? `Đã đăng xuất khỏi tài khoản ${name}.` : 'Đã đăng xuất.');
+    showToast(
+      isEn
+        ? name
+          ? `Signed out from ${name}.`
+          : 'Signed out.'
+        : name
+          ? `Đã đăng xuất khỏi tài khoản ${name}.`
+          : 'Đã đăng xuất.'
+    );
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);

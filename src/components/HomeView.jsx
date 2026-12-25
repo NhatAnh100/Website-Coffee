@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import BobaCupCanvas from './BobaCupCanvas.jsx';
 import { formatVND, getBadgeClass, getPromoDrinks } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function HomeView({
   isActive,
@@ -10,11 +11,14 @@ export default function HomeView({
   onSelectCategory,
   onOrderDrink
 }) {
+  const { lang, t, localizeCategory, localizeDrink } = useLanguage();
   const featuredSectionRef = useRef(null);
   const featured = getPromoDrinks(drinks).slice(0, 4);
 
-  const getCategoryName = (catId) =>
-    categories.find((c) => c.id === catId)?.name || 'Đồ uống';
+  const getCategoryName = (catId) => {
+    const cat = categories.find((c) => c.id === catId);
+    return cat ? localizeCategory(cat).name : lang === 'en' ? 'Drink' : 'Đồ uống';
+  };
 
   return (
     <div id="homeView" className="home-view">
@@ -24,17 +28,14 @@ export default function HomeView({
           <div className="landing-hero-copy">
             <div className="landing-eyebrow">
               <span className="dot" />
-              <span>Hà Phương Tea • Trà sữa &amp; Đồ uống thủ công</span>
+              <span>{t('heroEyebrow')}</span>
             </div>
             <h1 className="landing-title">
-              Đậm vị trà nguyên bản,
+              {t('heroTitleLine1')}
               <br />
-              <em>ngọt dịu tinh tế</em> từng ngụm
+              <em>{t('heroTitleEm')}</em> {t('heroTitleLine2')}
             </h1>
-            <p className="landing-subtitle">
-              Thưởng thức hương trà Ô Long rang mộc, trân châu đường đen nấu chậm dẻo thơm, trà trái
-              cây tươi và matcha kem muối chuẩn vị mỗi ngày.
-            </p>
+            <p className="landing-subtitle">{t('heroSubtitle')}</p>
             <div className="landing-cta-row">
               <button
                 type="button"
@@ -42,7 +43,7 @@ export default function HomeView({
                 className="btn btn-primary btn-lg"
                 onClick={onGoMenu}
               >
-                <span>Chọn món nước ngay</span>
+                <span>{t('heroOrderBtn')}</span>
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -63,7 +64,7 @@ export default function HomeView({
                   featuredSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
                 }
               >
-                <span>Xem món nổi bật</span>
+                <span>{t('heroFeaturedBtn')}</span>
               </button>
             </div>
 
@@ -73,8 +74,8 @@ export default function HomeView({
                   🍃
                 </span>
                 <div>
-                  <strong>100% Lá trà tuyển chọn</strong>
-                  <span>Ủ tươi mới mỗi ngày</span>
+                  <strong>{t('perk1Title')}</strong>
+                  <span>{t('perk1Sub')}</span>
                 </div>
               </div>
               <div className="landing-perk">
@@ -82,8 +83,8 @@ export default function HomeView({
                   🧋
                 </span>
                 <div>
-                  <strong>Trân châu nấu thủ công</strong>
-                  <span>Mềm dẻo đậm vị đường đen</span>
+                  <strong>{t('perk2Title')}</strong>
+                  <span>{t('perk2Sub')}</span>
                 </div>
               </div>
               <div className="landing-perk">
@@ -91,8 +92,8 @@ export default function HomeView({
                   ⚡
                 </span>
                 <div>
-                  <strong>Giao nhanh 20 phút</strong>
-                  <span>Giữ trọn hương vị mát lạnh</span>
+                  <strong>{t('perk3Title')}</strong>
+                  <span>{t('perk3Sub')}</span>
                 </div>
               </div>
             </div>
@@ -106,8 +107,8 @@ export default function HomeView({
         <div className="landing-container">
           <div className="landing-section-head">
             <div>
-              <span className="section-kicker">Best Seller &amp; Món Mới</span>
-              <h2 className="section-heading">Hương vị được yêu thích nhất</h2>
+              <span className="section-kicker">{t('featuredKicker')}</span>
+              <h2 className="section-heading">{t('featuredHeading')}</h2>
             </div>
             <button
               type="button"
@@ -115,7 +116,7 @@ export default function HomeView({
               className="btn btn-outline"
               onClick={onGoMenu}
             >
-              <span>Xem toàn bộ thực đơn</span>
+              <span>{t('viewAllMenu')}</span>
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -131,7 +132,8 @@ export default function HomeView({
           </div>
 
           <div id="homeFeaturedGrid" className="drink-grid">
-            {featured.map((drink) => {
+            {featured.map((rawDrink) => {
+              const drink = localizeDrink(rawDrink);
               const hasOldPrice = drink.oldPrice && drink.oldPrice > drink.price;
               const discountPct = hasOldPrice
                 ? Math.round(((drink.oldPrice - drink.price) / drink.oldPrice) * 100)
@@ -149,16 +151,14 @@ export default function HomeView({
                     />
                     {drink.badge && (
                       <span className={`drink-badge ${getBadgeClass(drink.badge)}`}>
-                        {drink.badge}
+                        {drink.displayBadge || drink.badge}
                       </span>
                     )}
                   </div>
                   <div className="drink-body">
                     <span className="drink-category-tag">{getCategoryName(drink.categoryId)}</span>
                     <h3 className="drink-name">{drink.name}</h3>
-                    <p className="drink-desc">
-                      {drink.desc || 'Hương vị thơm ngon, pha chế tươi mới theo yêu cầu.'}
-                    </p>
+                    <p className="drink-desc">{drink.desc || t('drinkDefaultDesc')}</p>
                     <div className="drink-footer">
                       <div className="drink-price-col">
                         <span className={`price-current ${hasOldPrice ? 'is-sale' : ''}`}>
@@ -185,7 +185,7 @@ export default function HomeView({
                         >
                           <path d="M12 5v14M5 12h14" />
                         </svg>
-                        <span>Chọn mua</span>
+                        <span>{t('chooseDrink')}</span>
                       </button>
                     </div>
                   </div>
@@ -200,12 +200,13 @@ export default function HomeView({
         <div className="landing-container">
           <div className="landing-section-head">
             <div>
-              <span className="section-kicker">Bộ sưu tập đồ uống</span>
-              <h2 className="section-heading">Khám phá theo từng loại nước</h2>
+              <span className="section-kicker">{t('catKicker')}</span>
+              <h2 className="section-heading">{t('catHeading')}</h2>
             </div>
           </div>
           <div id="homeCategoryGrid" className="home-cat-grid">
-            {categories.map((cat) => {
+            {categories.map((rawCat) => {
+              const cat = localizeCategory(rawCat);
               const count = drinks.filter((d) => d.categoryId === cat.id).length;
               return (
                 <button
@@ -218,10 +219,12 @@ export default function HomeView({
                     <span className="home-cat-icon" aria-hidden="true">
                       {cat.icon || '🧋'}
                     </span>
-                    <span className="home-cat-count">{count} món</span>
+                    <span className="home-cat-count">
+                      {count} {t('itemsCountUnit')}
+                    </span>
                   </div>
                   <h3>{cat.name}</h3>
-                  <p>{cat.desc || 'Danh mục nước uống chọn lọc'}</p>
+                  <p>{cat.desc || t('categoryDefaultDesc')}</p>
                 </button>
               );
             })}
@@ -233,9 +236,7 @@ export default function HomeView({
         <div className="landing-container site-footer-inner">
           <div className="footer-brand-col">
             <strong className="footer-brand">Hà Phương Tea</strong>
-            <p className="footer-sub">
-              Trà sữa &amp; Đồ uống thủ công • Mở cửa 08:00 – 22:30 mỗi ngày
-            </p>
+            <p className="footer-sub">{t('footerSub')}</p>
           </div>
           <div className="footer-contact-col">
             <div className="footer-info-row">
@@ -252,7 +253,10 @@ export default function HomeView({
                 <circle cx="12" cy="10" r="3" />
               </svg>
               <span>
-                <strong>Địa chỉ quán:</strong> Biên Hòa, Thành Phố Đồng Nai
+                <strong>{t('footerAddressLabel')}</strong>{' '}
+                {lang === 'en'
+                  ? 'Bien Hoa, Dong Nai, Vietnam'
+                  : 'Biên Hòa, Thành Phố Đồng Nai'}
               </span>
             </div>
             <div className="footer-info-row">
@@ -268,7 +272,7 @@ export default function HomeView({
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
               </svg>
               <span>
-                <strong>Hotline đặt nước:</strong> 0362664487
+                <strong>{t('footerHotlineLabel')}</strong> 0362664487
               </span>
             </div>
           </div>

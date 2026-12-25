@@ -1,13 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
+import { useLanguage } from '../i18n/translations.js';
 
-function translateSupabaseAuthError(message) {
+function translateSupabaseAuthError(message, lang = 'vi') {
   const msg = String(message || '').toLowerCase();
+  if (lang === 'en') {
+    if (msg.includes('invalid login credentials')) return 'Incorrect email or password. Please check and try again.';
+    if (msg.includes('email not confirmed')) return 'Your email is not verified yet. Please enter your OTP code or resend a new one.';
+    if (msg.includes('user already registered') || msg.includes('already been registered')) return 'This email is already registered. Please switch to Sign In.';
+    if (msg.includes('password should be at least')) return 'Password must be at least 6 characters.';
+    if (msg.includes('unable to validate email') || msg.includes('invalid email')) return 'Please enter a valid email address.';
+    if (msg.includes('rate limit') || msg.includes('too many requests')) return 'Too many attempts. Please wait a moment and try again.';
+    if (msg.includes('token has expired') || msg.includes('otp_expired') || (msg.includes('invalid') && msg.includes('token'))) {
+      return 'Invalid or expired OTP code. Please check again or resend a new code.';
+    }
+    return message || 'Something went wrong. Please try again.';
+  }
   if (msg.includes('invalid login credentials')) {
     return 'Email hoặc mật khẩu chưa chính xác. Vui lòng kiểm tra lại.';
   }
   if (msg.includes('email not confirmed')) {
-    return 'Email chưa được xác nhận. Vui lòng mở hộp thư email và bấm vào link xác thực tài khoản.';
+    return 'Email chưa được xác nhận. Vui lòng nhập mã OTP hoặc bấm gửi lại mã xác thực.';
   }
   if (msg.includes('user already registered') || msg.includes('already been registered')) {
     return 'Email này đã được đăng ký trước đó. Hãy chuyển sang tab Đăng nhập.';
@@ -21,13 +34,14 @@ function translateSupabaseAuthError(message) {
   if (msg.includes('rate limit') || msg.includes('too many requests')) {
     return 'Bạn thao tác hơi nhanh, vui lòng đợi một lát rồi thử lại nhé.';
   }
-  if (msg.includes('token has expired') || msg.includes('otp_expired') || msg.includes('invalid') && msg.includes('token')) {
+  if (msg.includes('token has expired') || msg.includes('otp_expired') || (msg.includes('invalid') && msg.includes('token'))) {
     return 'Mã OTP chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra lại hoặc bấm gửi lại mã mới.';
   }
   return message || 'Có lỗi xảy ra, vui lòng thử lại.';
 }
 
 export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAuthSuccess }) {
+  const { lang, t } = useLanguage();
   const [mode, setMode] = useState(initialMode);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -103,14 +117,16 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         email: targetEmail
       });
       if (resendErr) {
-        setError(translateSupabaseAuthError(resendErr.message));
+        setError(translateSupabaseAuthError(resendErr.message, lang));
       } else {
         setOtpEmail(targetEmail);
         setOtpCode('');
         setMode('verify-otp');
         setResendCooldown(60);
         setNotice(
-          `Đã gửi mã xác thực OTP mới tới ${targetEmail}. Vui lòng mở Gmail lấy mã số và nhập vào ô bên dưới.`
+          lang === 'en'
+            ? `A new OTP code has been sent to ${targetEmail}. Please check your inbox and enter it below.`
+            : `Đã gửi mã xác thực OTP mới tới ${targetEmail}. Vui lòng mở Gmail lấy mã số và nhập vào ô bên dưới.`
         );
         setNeedsResendEmail('');
       }
@@ -139,7 +155,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       });
 
       if (verifyErr) {
-        setError(translateSupabaseAuthError(verifyErr.message));
+        setError(translateSupabaseAuthError(verifyErr.message, lang));
         return;
       }
 
@@ -192,7 +208,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         password: loginPassword
       });
       if (authErr) {
-        setError(translateSupabaseAuthError(authErr.message));
+        setError(translateSupabaseAuthError(authErr.message, lang));
         if (String(authErr.message || '').toLowerCase().includes('email not confirmed')) {
           setNeedsResendEmail(email);
         }
@@ -260,7 +276,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       });
 
       if (authErr) {
-        setError(translateSupabaseAuthError(authErr.message));
+        setError(translateSupabaseAuthError(authErr.message, lang));
         if (String(authErr.message || '').toLowerCase().includes('email not confirmed')) {
           setNeedsResendEmail(email);
         }
@@ -320,7 +336,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         redirectTo
       });
       if (resetErr) {
-        setError(translateSupabaseAuthError(resetErr.message));
+        setError(translateSupabaseAuthError(resetErr.message, lang));
         return;
       }
       setNotice(
@@ -350,7 +366,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         password: newPassword
       });
       if (updateErr) {
-        setError(translateSupabaseAuthError(updateErr.message));
+        setError(translateSupabaseAuthError(updateErr.message, lang));
         return;
       }
       onAuthSuccess('Đổi mật khẩu mới thành công! Bạn đã đăng nhập vào tài khoản.');
@@ -366,24 +382,24 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const isVerifyOtp = mode === 'verify-otp';
 
   const modalTitle = isVerifyOtp
-    ? 'Nhập mã xác thực OTP'
+    ? t('authOtpTitle')
     : isReset
-      ? 'Đặt mật khẩu mới'
+      ? t('authResetTitle')
       : isForgot
-        ? 'Quên mật khẩu'
+        ? t('authForgotTitle')
         : isRegister
-          ? 'Đăng ký tài khoản'
-          : 'Đăng nhập';
+          ? t('authRegisterTitle')
+          : t('authLoginTitle');
 
   const modalSubtitle = isVerifyOtp
-    ? 'Nhập mã số OTP vừa gửi về email để kích hoạt tài khoản'
+    ? t('authOtpSub')
     : isReset
-      ? 'Nhập mật khẩu mới cho tài khoản Hà Phương Tea của bạn'
+      ? t('authResetSub')
       : isForgot
-        ? 'Nhập email đã đăng ký để nhận link đặt lại mật khẩu'
+        ? t('authForgotSub')
         : isRegister
-          ? 'Tạo tài khoản đồng bộ trên mọi thiết bị với Supabase'
-          : 'Đăng nhập để quản lý đơn hàng và thực đơn Hà Phương Tea';
+          ? t('authRegisterSub')
+          : t('authLoginSub');
 
   return (
     <div
@@ -416,7 +432,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                 aria-selected={!isRegister}
                 onClick={() => switchMode('login')}
               >
-                Đăng nhập
+                {t('login')}
               </button>
               <button
                 type="button"
@@ -425,7 +441,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                 aria-selected={isRegister}
                 onClick={() => switchMode('register')}
               >
-                Đăng ký
+                {t('register')}
               </button>
             </div>
           )}
@@ -445,7 +461,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                       setMode('verify-otp');
                     }}
                   >
-                    Nhập mã OTP đã nhận
+                    {t('enterReceivedOtp')}
                   </button>
                   <span>•</span>
                   <button
@@ -455,10 +471,10 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     onClick={() => handleResendConfirmation(needsResendEmail)}
                   >
                     {resending
-                      ? 'Đang gửi...'
+                      ? t('resendingOtp')
                       : resendCooldown > 0
-                        ? `Gửi lại sau ${resendCooldown}s`
-                        : 'Gửi lại mã OTP'}
+                        ? t('resendAfter', { s: resendCooldown })
+                        : t('resendOtpBtn')}
                   </button>
                 </div>
               )}
@@ -474,13 +490,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
           {isVerifyOtp ? (
             <form className="auth-form" noValidate onSubmit={handleVerifyOtpSubmit}>
               <div className="otp-email-pill">
-                <span>📧 Mã gửi tới:</span>
+                <span>{t('otpSentTo')}</span>
                 <strong>{otpEmail}</strong>
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="otpCodeInput">
-                  Mã xác thực OTP <span className="req">*</span>
+                  {t('otpLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="text"
@@ -489,15 +505,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={8}
-                  placeholder="Nhập mã OTP từ Gmail"
+                  placeholder={t('otpPh')}
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/[^\d]/g, '').slice(0, 8))}
                   autoFocus
                   required
                 />
-                <span className="field-hint">
-                  Nhập đúng dãy 6–8 chữ số trong email xác thực của bạn.
-                </span>
+                <span className="field-hint">{t('otpHint')}</span>
               </div>
 
               <button
@@ -505,7 +519,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                 className="btn btn-primary btn-block btn-lg"
                 disabled={submitting || otpCode.length < 6}
               >
-                {submitting ? 'Đang xác thực...' : 'Xác nhận mã OTP'}
+                {submitting ? t('verifyingOtp') : t('confirmOtpBtn')}
               </button>
 
               <div className="otp-footer-row">
@@ -516,17 +530,17 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                   onClick={() => handleResendConfirmation(otpEmail)}
                 >
                   {resending
-                    ? 'Đang gửi lại mã...'
+                    ? t('resendingOtp')
                     : resendCooldown > 0
-                      ? `Gửi lại mã sau ${resendCooldown}s`
-                      : 'Gửi lại mã OTP'}
+                      ? t('resendAfter', { s: resendCooldown })
+                      : t('resendOtpBtn')}
                 </button>
                 <button
                   type="button"
                   className="auth-link-btn"
                   onClick={() => switchMode('register')}
                 >
-                  Đổi email khác
+                  {t('changeEmailBtn')}
                 </button>
               </div>
             </form>
@@ -534,14 +548,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
             <form className="auth-form" noValidate onSubmit={handleResetPasswordSubmit}>
               <div className="form-group">
                 <label className="form-label" htmlFor="newPasswordInput">
-                  Mật khẩu mới <span className="req">*</span>
+                  {t('newPasswordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
                     type={showNewPw ? 'text' : 'password'}
                     id="newPasswordInput"
                     className="form-input"
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder={t('passwordMinPh')}
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -552,20 +566,20 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     className="password-toggle-btn"
                     onClick={() => setShowNewPw((v) => !v)}
                   >
-                    {showNewPw ? 'Ẩn' : 'Hiện'}
+                    {showNewPw ? t('hidePw') : t('showPw')}
                   </button>
                 </div>
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="confirmNewPasswordInput">
-                  Nhập lại mật khẩu mới <span className="req">*</span>
+                  {t('confirmNewPasswordLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type={showNewPw ? 'text' : 'password'}
                   id="confirmNewPasswordInput"
                   className="form-input"
-                  placeholder="Nhập lại mật khẩu mới"
+                  placeholder={t('confirmPasswordPh')}
                   autoComplete="new-password"
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
@@ -574,20 +588,20 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
               </div>
 
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
-                {submitting ? 'Đang cập nhật...' : 'Lưu mật khẩu mới'}
+                {submitting ? t('updatingBtn') : t('saveNewPw')}
               </button>
             </form>
           ) : isForgot ? (
             <form className="auth-form" noValidate onSubmit={handleForgotSubmit}>
               <div className="form-group">
                 <label className="form-label" htmlFor="forgotEmailInput">
-                  Email đã đăng ký <span className="req">*</span>
+                  {t('emailLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="email"
                   id="forgotEmailInput"
                   className="form-input"
-                  placeholder="VD: ten@email.com"
+                  placeholder="name@email.com"
                   autoComplete="email"
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
@@ -596,17 +610,17 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
               </div>
 
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
-                {submitting ? 'Đang gửi link...' : 'Gửi link đặt lại mật khẩu'}
+                {submitting ? t('sendingResetLink') : t('sendResetLink')}
               </button>
 
               <p className="auth-switch-text">
-                Nhớ lại mật khẩu rồi?{' '}
+                {t('rememberedPw')}{' '}
                 <button
                   type="button"
                   className="auth-link-btn"
                   onClick={() => switchMode('login')}
                 >
-                  Quay lại đăng nhập
+                  {t('backToLogin')}
                 </button>
               </p>
             </form>
@@ -614,13 +628,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
             <form className="auth-form" noValidate onSubmit={handleLogin}>
               <div className="form-group">
                 <label className="form-label" htmlFor="loginEmail">
-                  Email <span className="req">*</span>
+                  {t('emailLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="email"
                   id="loginEmail"
                   className="form-input"
-                  placeholder="VD: ten@email.com"
+                  placeholder="name@email.com"
                   autoComplete="email"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
@@ -630,14 +644,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
 
               <div className="form-group">
                 <label className="form-label" htmlFor="loginPassword">
-                  Mật khẩu <span className="req">*</span>
+                  {t('passwordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
                     type={showLoginPw ? 'text' : 'password'}
                     id="loginPassword"
                     className="form-input"
-                    placeholder="Nhập mật khẩu"
+                    placeholder={t('passwordPh')}
                     autoComplete="current-password"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
@@ -648,7 +662,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     className="password-toggle-btn"
                     onClick={() => setShowLoginPw((v) => !v)}
                   >
-                    {showLoginPw ? 'Ẩn' : 'Hiện'}
+                    {showLoginPw ? t('hidePw') : t('showPw')}
                   </button>
                 </div>
               </div>
@@ -662,22 +676,22 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     switchMode('forgot');
                   }}
                 >
-                  Quên mật khẩu?
+                  {t('forgotPwLink')}
                 </button>
               </div>
 
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
-                {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                {submitting ? t('loggingIn') : t('login')}
               </button>
 
               <p className="auth-switch-text">
-                Chưa có tài khoản?{' '}
+                {t('noAccountYet')}{' '}
                 <button
                   type="button"
                   className="auth-link-btn"
                   onClick={() => switchMode('register')}
                 >
-                  Đăng ký ngay
+                  {t('registerNowLink')}
                 </button>
               </p>
             </form>
@@ -685,13 +699,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
             <form className="auth-form" noValidate onSubmit={handleRegister}>
               <div className="form-group">
                 <label className="form-label" htmlFor="registerName">
-                  Họ và tên <span className="req">*</span>
+                  {t('fullNameLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="text"
                   id="registerName"
                   className="form-input"
-                  placeholder="VD: Nguyễn Minh Anh"
+                  placeholder={t('recipientNamePh')}
                   autoComplete="name"
                   value={regName}
                   onChange={(e) => setRegName(e.target.value)}
@@ -701,13 +715,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
 
               <div className="form-group">
                 <label className="form-label" htmlFor="registerEmail">
-                  Email <span className="req">*</span>
+                  {t('emailLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="email"
                   id="registerEmail"
                   className="form-input"
-                  placeholder="VD: ten@email.com"
+                  placeholder="name@email.com"
                   autoComplete="email"
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
@@ -717,13 +731,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
 
               <div className="form-group">
                 <label className="form-label" htmlFor="registerPhone">
-                  Số điện thoại (tùy chọn)
+                  {t('phoneOptionalLabel')}
                 </label>
                 <input
                   type="tel"
                   id="registerPhone"
                   className="form-input"
-                  placeholder="VD: 0912345678"
+                  placeholder={t('recipientPhonePh')}
                   autoComplete="tel"
                   value={regPhone}
                   onChange={(e) => setRegPhone(e.target.value)}
@@ -732,14 +746,14 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
 
               <div className="form-group">
                 <label className="form-label" htmlFor="registerPassword">
-                  Mật khẩu <span className="req">*</span>
+                  {t('passwordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
                     type={showRegPw ? 'text' : 'password'}
                     id="registerPassword"
                     className="form-input"
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder={t('passwordMinPh')}
                     autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
@@ -750,21 +764,21 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     className="password-toggle-btn"
                     onClick={() => setShowRegPw((v) => !v)}
                   >
-                    {showRegPw ? 'Ẩn' : 'Hiện'}
+                    {showRegPw ? t('hidePw') : t('showPw')}
                   </button>
                 </div>
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="registerConfirmPassword">
-                  Nhập lại mật khẩu <span className="req">*</span>
+                  {t('confirmPasswordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
                     type={showRegConfirm ? 'text' : 'password'}
                     id="registerConfirmPassword"
                     className="form-input"
-                    placeholder="Nhập lại mật khẩu"
+                    placeholder={t('confirmPasswordPh')}
                     autoComplete="new-password"
                     value={regConfirm}
                     onChange={(e) => setRegConfirm(e.target.value)}
@@ -775,23 +789,23 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
                     className="password-toggle-btn"
                     onClick={() => setShowRegConfirm((v) => !v)}
                   >
-                    {showRegConfirm ? 'Ẩn' : 'Hiện'}
+                    {showRegConfirm ? t('hidePw') : t('showPw')}
                   </button>
                 </div>
               </div>
 
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={submitting}>
-                {submitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+                {submitting ? t('creatingAccount') : t('createAccountSubmit')}
               </button>
 
               <p className="auth-switch-text">
-                Đã có tài khoản?{' '}
+                {t('alreadyHaveAccount')}{' '}
                 <button
                   type="button"
                   className="auth-link-btn"
                   onClick={() => switchMode('login')}
                 >
-                  Đăng nhập
+                  {t('login')}
                 </button>
               </p>
             </form>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { formatDateVi, getUserInitial } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function AccountModal({
   isOpen,
@@ -12,6 +13,7 @@ export default function AccountModal({
   onToast,
   onLogout
 }) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'password' | 'admins'
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -242,11 +244,11 @@ export default function AccountModal({
         <div className="modal-header">
           <div>
             <h3 id="accountModalTitle" className="modal-title">
-              Thông tin tài khoản
+              {t('accountModalTitle')}
             </h3>
-            <p className="modal-subtitle">Chỉnh sửa hồ sơ cá nhân &amp; bảo mật</p>
+            <p className="modal-subtitle">{t('accountModalSub')}</p>
           </div>
-          <button className="icon-btn modal-close" aria-label="Đóng" onClick={onClose}>
+          <button className="icon-btn modal-close" aria-label="Close" onClick={onClose}>
             &times;
           </button>
         </div>
@@ -262,7 +264,7 @@ export default function AccountModal({
               </div>
               <span>{email}</span>
               <small>
-                {joinedAt ? `Tham gia: ${formatDateVi(joinedAt)}` : 'Thành viên Hà Phương Tea'}
+                {joinedAt ? `${t('joinedPrefix')} ${formatDateVi(joinedAt)}` : t('memberTagline')}
               </small>
             </div>
           </div>
@@ -281,7 +283,7 @@ export default function AccountModal({
                 setError('');
               }}
             >
-              Thông tin
+              {t('tabProfile')}
             </button>
             <button
               type="button"
@@ -293,7 +295,7 @@ export default function AccountModal({
                 setError('');
               }}
             >
-              Đổi mật khẩu
+              {t('tabPassword')}
             </button>
             {isAdmin && (
               <button
@@ -306,7 +308,7 @@ export default function AccountModal({
                   setError('');
                 }}
               >
-                Quản lý Admin
+                {t('tabAdmins')}
               </button>
             )}
           </div>
@@ -322,26 +324,26 @@ export default function AccountModal({
               <div className="form-row-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="accountCodeInput">
-                    Mã thành viên
+                    {t('memberCodeLabel')}
                   </label>
                   <input
                     type="text"
                     id="accountCodeInput"
                     className="form-input form-input-readonly"
-                    value={userCode || 'Đang tạo...'}
+                    value={userCode || '...'}
                     readOnly
                     disabled
                   />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="accountPhoneInput">
-                    Số điện thoại
+                    {t('phoneLabel')}
                   </label>
                   <input
                     type="tel"
                     id="accountPhoneInput"
                     className="form-input"
-                    placeholder="VD: 0901 234 567"
+                    placeholder={t('recipientPhonePh')}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                   />
@@ -350,7 +352,7 @@ export default function AccountModal({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="accountEmailInput">
-                  Email đăng nhập
+                  {t('loginEmailLabel')}
                 </label>
                 <input
                   type="email"
@@ -364,13 +366,13 @@ export default function AccountModal({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="accountFullNameInput">
-                  Họ và tên <span className="req">*</span>
+                  {t('fullNameLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="text"
                   id="accountFullNameInput"
                   className="form-input"
-                  placeholder="Nhập họ và tên của bạn"
+                  placeholder={t('recipientNamePh')}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
@@ -379,13 +381,13 @@ export default function AccountModal({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="accountAddressInput">
-                  Địa chỉ giao hàng mặc định
+                  {t('defaultAddressLabel')}
                 </label>
                 <textarea
                   id="accountAddressInput"
                   className="form-input form-textarea"
                   rows="2"
-                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
+                  placeholder={t('deliveryAddressPh')}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                 />
@@ -396,21 +398,21 @@ export default function AccountModal({
                 className="btn btn-primary btn-block btn-lg"
                 disabled={savingProfile}
               >
-                {savingProfile ? 'Đang lưu...' : 'Lưu thông tin'}
+                {savingProfile ? t('savingBtn') : t('saveInfoBtn')}
               </button>
             </form>
           ) : activeTab === 'password' ? (
             <form className="auth-form" noValidate onSubmit={handleChangePassword}>
               <div className="form-group">
                 <label className="form-label" htmlFor="accountNewPw">
-                  Mật khẩu mới <span className="req">*</span>
+                  {t('newPasswordLabel')} <span className="req">*</span>
                 </label>
                 <div className="password-field">
                   <input
                     type={showPw ? 'text' : 'password'}
                     id="accountNewPw"
                     className="form-input"
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder={t('passwordMinPh')}
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -421,20 +423,20 @@ export default function AccountModal({
                     className="password-toggle-btn"
                     onClick={() => setShowPw((v) => !v)}
                   >
-                    {showPw ? 'Ẩn' : 'Hiện'}
+                    {showPw ? t('hidePw') : t('showPw')}
                   </button>
                 </div>
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="accountConfirmPw">
-                  Nhập lại mật khẩu mới <span className="req">*</span>
+                  {t('confirmNewPasswordLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type={showPw ? 'text' : 'password'}
                   id="accountConfirmPw"
                   className="form-input"
-                  placeholder="Nhập lại mật khẩu mới"
+                  placeholder={t('confirmPasswordPh')}
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -447,7 +449,7 @@ export default function AccountModal({
                 className="btn btn-primary btn-block btn-lg"
                 disabled={savingPw}
               >
-                {savingPw ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+                {savingPw ? t('updatingBtn') : t('updatePwBtn')}
               </button>
             </form>
           ) : (
@@ -456,21 +458,21 @@ export default function AccountModal({
                 <input
                   type="email"
                   className="form-input"
-                  placeholder="Nhập email thành viên cần cấp Admin..."
+                  placeholder={t('addAdminPh')}
                   value={newAdminEmail}
                   onChange={(e) => setNewAdminEmail(e.target.value)}
                   required
                 />
                 <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(busyAdminId)}>
-                  + Thêm Admin
+                  {t('addAdminBtn')}
                 </button>
               </form>
 
               <div className="admin-members-list">
                 {loadingMembers ? (
-                  <div className="account-orders-empty">Đang tải danh sách thành viên...</div>
+                  <div className="account-orders-empty">{t('loadingMembers')}</div>
                 ) : members.length === 0 ? (
-                  <div className="account-orders-empty">Chưa có thành viên nào.</div>
+                  <div className="account-orders-empty">{t('noMembers')}</div>
                 ) : (
                   members.map((m) => {
                     const memberIsAdmin = adminUserIds.has(m.id);
@@ -490,7 +492,7 @@ export default function AccountModal({
                         </div>
                         <div className="admin-member-action">
                           {isSelf ? (
-                            <span className="admin-self-tag">Bạn</span>
+                            <span className="admin-self-tag">{t('youTag')}</span>
                           ) : memberIsAdmin ? (
                             <button
                               type="button"
@@ -498,7 +500,7 @@ export default function AccountModal({
                               disabled={busyAdminId === m.id}
                               onClick={() => revokeAdminFromMember(m)}
                             >
-                              Gỡ Admin
+                              {t('revokeAdminBtn')}
                             </button>
                           ) : (
                             <button
@@ -507,7 +509,7 @@ export default function AccountModal({
                               disabled={busyAdminId === m.id}
                               onClick={() => grantAdminToMember(m)}
                             >
-                              Cấp Admin
+                              {t('grantAdminBtn')}
                             </button>
                           )}
                         </div>
@@ -521,7 +523,7 @@ export default function AccountModal({
 
           <div className="modal-footer account-modal-footer">
             <button type="button" className="btn btn-danger-ghost btn-block" onClick={onLogout}>
-              Đăng xuất
+              {t('logout')}
             </button>
           </div>
         </div>

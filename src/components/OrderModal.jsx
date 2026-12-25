@@ -6,8 +6,10 @@ import {
   TOPPING_OPTIONS,
   formatVND
 } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
-export default function OrderModal({ drink, category, onClose, onConfirm }) {
+export default function OrderModal({ drink: rawDrink, category: rawCategory, onClose, onConfirm }) {
+  const { lang, t, localizeDrink, localizeCategory, localizeOption } = useLanguage();
   const [size, setSize] = useState('M');
   const [sugar, setSugar] = useState('70% đường');
   const [ice, setIce] = useState('Đá vừa');
@@ -15,20 +17,23 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
   const [qty, setQty] = useState(1);
 
   useEffect(() => {
-    if (drink) {
+    if (rawDrink) {
       setSize('M');
       setSugar('70% đường');
       setIce('Đá vừa');
       setToppings([]);
       setQty(1);
     }
-  }, [drink]);
+  }, [rawDrink]);
 
-  if (!drink) return null;
+  if (!rawDrink) return null;
+
+  const drink = localizeDrink(rawDrink);
+  const category = rawCategory ? localizeCategory(rawCategory) : null;
 
   const sizeExtra = SIZE_OPTIONS.find((s) => s.value === size)?.extra || 0;
   const toppingExtra = toppings.reduce((sum, tName) => {
-    const found = TOPPING_OPTIONS.find((t) => t.name === tName);
+    const found = TOPPING_OPTIONS.find((item) => item.name === tName);
     return sum + (found ? found.extra : 0);
   }, 0);
   const unitPrice = drink.price + sizeExtra + toppingExtra;
@@ -56,13 +61,13 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
         <div className="modal-header">
           <div>
             <h3 id="orderModalTitle" className="modal-title">
-              Tùy chọn đồ uống
+              {t('orderModalTitle')}
             </h3>
             <p className="modal-subtitle">
-              {category ? `${category.icon || ''} ${category.name}` : 'Đồ uống'}
+              {category ? `${category.icon || ''} ${category.name}` : lang === 'en' ? 'Drink' : 'Đồ uống'}
             </p>
           </div>
-          <button className="icon-btn modal-close" aria-label="Đóng" onClick={onClose}>
+          <button className="icon-btn modal-close" aria-label="Close" onClick={onClose}>
             &times;
           </button>
         </div>
@@ -85,7 +90,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
                   <>
                     <span className="order-old-price">{formatVND(drink.oldPrice)}</span>
                     <span className="order-discount-badge">
-                      Giảm {formatVND(saved)} (-{discountPct}%)
+                      {t('discountSavePrefix')} {formatVND(saved)} (-{discountPct}%)
                     </span>
                   </>
                 )}
@@ -94,7 +99,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
           </div>
 
           <div className="option-block">
-            <span className="option-title">Chọn kích cỡ</span>
+            <span className="option-title">{t('chooseSize')}</span>
             <div className="option-pills">
               {SIZE_OPTIONS.map((opt) => (
                 <label
@@ -109,7 +114,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
                     onChange={() => setSize(opt.value)}
                   />
                   <span>{opt.label}</span>
-                  <small>{opt.sub}</small>
+                  <small>{opt.extra === 0 ? t('sizeStandard') : opt.sub}</small>
                 </label>
               ))}
             </div>
@@ -117,7 +122,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
 
           <div className="option-row-2">
             <div className="option-block">
-              <span className="option-title">Mức đường</span>
+              <span className="option-title">{t('sugarLevel')}</span>
               <div className="chip-group">
                 {SUGAR_OPTIONS.map((opt) => (
                   <button
@@ -133,7 +138,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
             </div>
 
             <div className="option-block">
-              <span className="option-title">Mức đá</span>
+              <span className="option-title">{t('iceLevel')}</span>
               <div className="chip-group">
                 {ICE_OPTIONS.map((opt) => (
                   <button
@@ -150,17 +155,17 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
           </div>
 
           <div className="option-block">
-            <span className="option-title">Thêm Topping</span>
+            <span className="option-title">{t('addToppings')}</span>
             <div className="topping-list">
-              {TOPPING_OPTIONS.map((t) => (
-                <label key={t.name} className="topping-item">
+              {TOPPING_OPTIONS.map((tp) => (
+                <label key={tp.name} className="topping-item">
                   <input
                     type="checkbox"
-                    checked={toppings.includes(t.name)}
-                    onChange={() => toggleTopping(t.name)}
+                    checked={toppings.includes(tp.name)}
+                    onChange={() => toggleTopping(tp.name)}
                   />
-                  <span>{t.name}</span>
-                  <em>+{formatVND(t.extra)}</em>
+                  <span>{localizeOption(tp.name)}</span>
+                  <em>+{formatVND(tp.extra)}</em>
                 </label>
               ))}
             </div>
@@ -170,7 +175,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
             <div className="qty-control">
               <button
                 type="button"
-                aria-label="Giảm số lượng"
+                aria-label="Decrease"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
               >
                 −
@@ -178,7 +183,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
               <span>{qty}</span>
               <button
                 type="button"
-                aria-label="Tăng số lượng"
+                aria-label="Increase"
                 onClick={() => setQty((q) => Math.min(20, q + 1))}
               >
                 +
@@ -190,9 +195,9 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
               className="btn btn-primary btn-lg"
               onClick={() =>
                 onConfirm({
-                  drinkId: drink.id,
+                  drinkId: rawDrink.id,
                   name: drink.name,
-                  image: drink.image,
+                  image: rawDrink.image,
                   size,
                   sugar,
                   ice,
@@ -202,7 +207,7 @@ export default function OrderModal({ drink, category, onClose, onConfirm }) {
                 })
               }
             >
-              <span>Thêm vào giỏ</span>
+              <span>{t('addToCart')}</span>
               <strong>{formatVND(totalPrice)}</strong>
             </button>
           </div>

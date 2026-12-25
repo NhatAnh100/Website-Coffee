@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getUserInitial } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function Header({
   currentView,
@@ -14,6 +15,7 @@ export default function Header({
   onOpenAccount,
   onLogout
 }) {
+  const { lang, setLang, t } = useLanguage();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const menuWrapRef = useRef(null);
 
@@ -38,7 +40,7 @@ export default function Header({
     profile?.full_name ||
     user?.user_metadata?.full_name ||
     user?.email?.split('@')[0] ||
-    'Thành viên';
+    t('memberFallback');
   const contactText = profile?.email || user?.email || profile?.phone || '';
 
   return (
@@ -73,27 +75,27 @@ export default function Header({
           </div>
         </a>
 
-        <nav className="site-nav" aria-label="Điều hướng chính">
+        <nav className="site-nav" aria-label="Main navigation">
           <button
             type="button"
             className={`site-nav-btn ${currentView === 'home' ? 'active' : ''}`}
             onClick={() => onSwitchView('home')}
           >
-            Trang chủ
+            {t('navHome')}
           </button>
           <button
             type="button"
             className={`site-nav-btn ${currentView === 'menu' ? 'active' : ''}`}
             onClick={() => onSwitchView('menu')}
           >
-            Thức uống
+            {t('navMenu')}
           </button>
           <button
             type="button"
             className={`site-nav-btn ${currentView === 'orders' ? 'active' : ''}`}
             onClick={() => onSwitchView('orders')}
           >
-            <span>Đơn hàng</span>
+            <span>{t('navOrders')}</span>
             {user && ordersCount > 0 && <span className="nav-count-dot">{ordersCount}</span>}
           </button>
         </nav>
@@ -106,9 +108,31 @@ export default function Header({
               className="btn btn-primary btn-sm hide-xs"
               onClick={() => onSwitchView('menu')}
             >
-              Đặt nước ngay
+              {t('orderNowShort')}
             </button>
           )}
+
+          {/* Language Switcher: VI / EN */}
+          <div className="lang-switcher" role="group" aria-label="Chuyển ngôn ngữ / Switch language">
+            <button
+              type="button"
+              className={`lang-btn ${lang === 'vi' ? 'active' : ''}`}
+              aria-pressed={lang === 'vi'}
+              onClick={() => setLang('vi')}
+              title="Tiếng Việt"
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+              aria-pressed={lang === 'en'}
+              onClick={() => setLang('en')}
+              title="English"
+            >
+              EN
+            </button>
+          </div>
 
           {!user ? (
             <div id="headerAuthGuest" className="auth-header-actions">
@@ -118,7 +142,7 @@ export default function Header({
                 className="btn btn-outline btn-sm auth-btn-login"
                 onClick={() => onOpenAuth('login')}
               >
-                Đăng nhập
+                {t('login')}
               </button>
               <button
                 type="button"
@@ -126,7 +150,7 @@ export default function Header({
                 className="btn btn-soft btn-sm auth-btn-register"
                 onClick={() => onOpenAuth('register')}
               >
-                Đăng ký
+                {t('register')}
               </button>
             </div>
           ) : (
@@ -186,7 +210,7 @@ export default function Header({
                       <line x1="16" y1="13" x2="8" y2="13" />
                       <line x1="16" y1="17" x2="8" y2="17" />
                     </svg>
-                    <span>Danh sách đơn hàng</span>
+                    <span>{t('orderListMenu')}</span>
                   </button>
                   <button
                     type="button"
@@ -208,7 +232,7 @@ export default function Header({
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                       <circle cx="12" cy="7" r="4" />
                     </svg>
-                    <span>Thông tin tài khoản</span>
+                    <span>{t('accountInfoMenu')}</span>
                   </button>
                   <button
                     type="button"
@@ -231,14 +255,14 @@ export default function Header({
                       <polyline points="16 17 21 12 16 7" />
                       <line x1="21" y1="12" x2="9" y2="12" />
                     </svg>
-                    <span>Đăng xuất</span>
+                    <span>{t('logout')}</span>
                   </button>
                 </div>
               )}
             </div>
           )}
 
-          <button id="openCartBtn" className="cart-btn" aria-label="Mở giỏ hàng" onClick={onOpenCart}>
+          <button id="openCartBtn" className="cart-btn" aria-label={t('cartAria')} onClick={onOpenCart}>
             <svg
               viewBox="0 0 24 24"
               fill="none"

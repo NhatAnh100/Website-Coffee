@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import {
-  PROMO_INTERVAL_MS,
-  formatVND,
-  getPromoBadgeMeta,
-  getPromoDrinks
-} from '../data/defaults.js';
+import { PROMO_INTERVAL_MS, formatVND, getPromoDrinks } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function PromoCarousel({ isActive, drinks, categories, onOrderDrink }) {
+  const { t, localizeCategory, localizeDrink } = useLanguage();
   const slides = getPromoDrinks(drinks);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -23,6 +20,14 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
 
   if (slides.length === 0) return null;
 
+  const getBadgeMeta = (badge) => {
+    if (badge === 'Mới') return { text: t('promoNew'), cls: 'is-new', chip: t('promoNewChip') };
+    if (badge === 'Best Seller') return { text: t('promoBest'), cls: '', chip: t('promoBestChip') };
+    if (badge === 'Signature') return { text: t('promoSig'), cls: 'is-signature', chip: t('promoSigChip') };
+    if (badge === 'Yêu thích') return { text: t('promoFav'), cls: '', chip: t('promoFavChip') };
+    return { text: t('promoDefault'), cls: '', chip: t('promoDefaultChip') };
+  };
+
   const step = (delta) => {
     setIndex((prev) => (((prev + delta) % slides.length) + slides.length) % slides.length);
   };
@@ -31,7 +36,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
     <section
       id="promoCarousel"
       className="promo-carousel"
-      aria-label="Quảng cáo món mới và món hot"
+      aria-label="Promotional drinks carousel"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -41,9 +46,11 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
           className="promo-track"
           style={{ transform: `translateX(-${safeIndex * 100}%)` }}
         >
-          {slides.map((drink) => {
-            const cat = categories.find((c) => c.id === drink.categoryId);
-            const meta = getPromoBadgeMeta(drink.badge);
+          {slides.map((rawDrink) => {
+            const drink = localizeDrink(rawDrink);
+            const rawCat = categories.find((c) => c.id === drink.categoryId);
+            const cat = rawCat ? localizeCategory(rawCat) : null;
+            const meta = getBadgeMeta(drink.badge);
             const hasOld = drink.oldPrice && drink.oldPrice > drink.price;
             const discountPct = hasOld
               ? Math.round(((drink.oldPrice - drink.price) / drink.oldPrice) * 100)
@@ -73,14 +80,14 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
                     )}
                   </div>
                   <h2 className="promo-title">{drink.name}</h2>
-                  <p className="promo-desc">
-                    {drink.desc || 'Hương vị thơm ngon, pha chế tươi mới theo yêu cầu.'}
-                  </p>
+                  <p className="promo-desc">{drink.desc || t('drinkDefaultDesc')}</p>
                   <div className="promo-price-row">
                     <span className="promo-price-now">{formatVND(drink.price)}</span>
                     {hasOld && <span className="promo-price-old">{formatVND(drink.oldPrice)}</span>}
                     {discountPct > 0 && (
-                      <span className="promo-discount-pill">Giảm {discountPct}%</span>
+                      <span className="promo-discount-pill">
+                        {t('promoDiscount')} {discountPct}%
+                      </span>
                     )}
                   </div>
                   <div className="promo-cta-row">
@@ -98,7 +105,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
                       >
                         <path d="M12 5v14M5 12h14" />
                       </svg>
-                      <span>Đặt ngay</span>
+                      <span>{t('promoOrderNow')}</span>
                     </button>
                   </div>
                 </div>
@@ -126,7 +133,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
             type="button"
             id="promoPrevBtn"
             className="promo-arrow promo-arrow-prev"
-            aria-label="Slide trước"
+            aria-label="Previous slide"
             onClick={() => step(-1)}
           >
             <svg
@@ -144,7 +151,7 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
             type="button"
             id="promoNextBtn"
             className="promo-arrow promo-arrow-next"
-            aria-label="Slide tiếp theo"
+            aria-label="Next slide"
             onClick={() => step(1)}
           >
             <svg
@@ -162,13 +169,13 @@ export default function PromoCarousel({ isActive, drinks, categories, onOrderDri
       )}
 
       <div className="promo-footer">
-        <div id="promoDots" className="promo-dots" role="tablist" aria-label="Chọn bảng quảng cáo">
+        <div id="promoDots" className="promo-dots" role="tablist">
           {slides.map((drink, idx) => (
             <button
               key={drink.id}
               type="button"
               className={`promo-dot ${idx === safeIndex ? 'active' : ''}`}
-              aria-label={`Xem ${drink.name}`}
+              aria-label={drink.name}
               onClick={() => setIndex(idx)}
             />
           ))}

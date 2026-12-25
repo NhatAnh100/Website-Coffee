@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { formatVND } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function CartDrawer({
   isOpen,
@@ -12,7 +13,8 @@ export default function CartDrawer({
   onChangeQty,
   onCheckout
 }) {
-  const [step, setStep] = useState('cart'); // 'cart' | 'checkout'
+  const { t, localizeOption } = useLanguage();
+  const [step, setStep] = useState('cart');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
@@ -57,15 +59,15 @@ export default function CartDrawer({
     const address = deliveryAddress.trim();
 
     if (name.length < 2) {
-      setFormError('Vui lòng nhập họ tên người nhận.');
+      setFormError(t('errName'));
       return;
     }
     if (!/^[\d\s.+-]{9,14}$/.test(phone)) {
-      setFormError('Vui lòng nhập số điện thoại hợp lệ để shipper liên hệ.');
+      setFormError(t('errPhone'));
       return;
     }
     if (address.length < 6) {
-      setFormError('Vui lòng nhập địa chỉ giao hàng chi tiết (số nhà, tên đường, phường/quận).');
+      setFormError(t('errAddress'));
       return;
     }
 
@@ -92,43 +94,34 @@ export default function CartDrawer({
           if (step !== 'checkout') onClose();
         }}
       />
-      <aside id="cartDrawer" className={`cart-drawer ${isOpen ? 'open' : ''}`} aria-label="Giỏ hàng">
+      <aside id="cartDrawer" className={`cart-drawer ${isOpen ? 'open' : ''}`} aria-label={t('cartTitle')}>
         <div className="cart-drawer-header">
           <div className="cart-drawer-title-wrap">
             {step === 'checkout' && (
               <button
                 type="button"
                 className="icon-btn cart-back-btn"
-                aria-label="Quay lại giỏ hàng"
+                aria-label="Back"
                 onClick={() => {
                   setStep('cart');
                   setFormError('');
                 }}
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  width="18"
-                  height="18"
-                >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18">
                   <polyline points="15 18 9 12 15 6" />
                 </svg>
               </button>
             )}
             <div>
-              <h3>{step === 'checkout' ? 'Thông tin giao hàng' : 'Giỏ hàng của bạn'}</h3>
+              <h3>{step === 'checkout' ? t('deliveryTitle') : t('cartTitle')}</h3>
               <span>
                 {step === 'checkout'
-                  ? `${totalCount} ly • ${formatVND(subtotal)}`
-                  : `${totalCount} sản phẩm`}
+                  ? `${totalCount} ${t('cupsUnit')} • ${formatVND(subtotal)}`
+                  : `${totalCount} ${t('productsUnit')}`}
               </span>
             </div>
           </div>
-          <button id="closeCartBtn" className="icon-btn" aria-label="Đóng giỏ hàng" onClick={onClose}>
+          <button id="closeCartBtn" className="icon-btn" aria-label="Close" onClick={onClose}>
             &times;
           </button>
         </div>
@@ -139,18 +132,18 @@ export default function CartDrawer({
               {cart.length === 0 ? (
                 <div className="cart-empty">
                   <p>
-                    Giỏ hàng đang trống.
+                    {t('cartEmptyLine1')}
                     <br />
-                    Hãy chọn món nước yêu thích để thưởng thức nhé!
+                    {t('cartEmptyLine2')}
                   </p>
                 </div>
               ) : (
                 cart.map((item, idx) => {
                   const extras = [
                     `Size ${item.size}`,
-                    item.sugar,
-                    item.ice,
-                    ...(item.toppings || [])
+                    localizeOption(item.sugar),
+                    localizeOption(item.ice),
+                    ...(item.toppings || []).map(localizeOption)
                   ].join(' • ');
                   return (
                     <div key={`${item.drinkId}-${idx}`} className="cart-item">
@@ -167,7 +160,7 @@ export default function CartDrawer({
                           <button
                             type="button"
                             className="cart-item-remove"
-                            aria-label="Xóa khỏi giỏ"
+                            aria-label="Remove"
                             onClick={() => onRemoveItem(idx)}
                           >
                             &times;
@@ -179,19 +172,11 @@ export default function CartDrawer({
                             {formatVND(item.unitPrice * item.qty)}
                           </span>
                           <div className="cart-mini-qty">
-                            <button
-                              type="button"
-                              aria-label="Giảm"
-                              onClick={() => onChangeQty(idx, -1)}
-                            >
+                            <button type="button" onClick={() => onChangeQty(idx, -1)}>
                               −
                             </button>
                             <span>{item.qty}</span>
-                            <button
-                              type="button"
-                              aria-label="Tăng"
-                              onClick={() => onChangeQty(idx, 1)}
-                            >
+                            <button type="button" onClick={() => onChangeQty(idx, 1)}>
                               +
                             </button>
                           </div>
@@ -205,15 +190,15 @@ export default function CartDrawer({
 
             <div className="cart-drawer-footer">
               <div className="cart-summary-row">
-                <span>Tạm tính</span>
+                <span>{t('subtotal')}</span>
                 <strong>{formatVND(subtotal)}</strong>
               </div>
               <div className="cart-summary-row small">
-                <span>Phí giao hàng</span>
-                <span className="free-ship">Miễn phí</span>
+                <span>{t('shippingFee')}</span>
+                <span className="free-ship">{t('freeShip')}</span>
               </div>
               <div className="cart-summary-row total">
-                <span>Tổng cộng</span>
+                <span>{t('total')}</span>
                 <strong>{formatVND(subtotal)}</strong>
               </div>
               <button
@@ -225,7 +210,7 @@ export default function CartDrawer({
                   setStep('checkout');
                 }}
               >
-                Tiếp tục đặt hàng
+                {t('proceedCheckout')}
               </button>
             </div>
           </>
@@ -240,13 +225,13 @@ export default function CartDrawer({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="checkoutName">
-                  Tên người nhận <span className="req">*</span>
+                  {t('recipientName')} <span className="req">*</span>
                 </label>
                 <input
                   type="text"
                   id="checkoutName"
                   className="form-input"
-                  placeholder="VD: Nguyễn Minh Anh"
+                  placeholder={t('recipientNamePh')}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   required
@@ -255,13 +240,13 @@ export default function CartDrawer({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="checkoutPhone">
-                  Số điện thoại nhận hàng <span className="req">*</span>
+                  {t('recipientPhone')} <span className="req">*</span>
                 </label>
                 <input
                   type="tel"
                   id="checkoutPhone"
                   className="form-input"
-                  placeholder="VD: 0901 234 567"
+                  placeholder={t('recipientPhonePh')}
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   required
@@ -270,13 +255,13 @@ export default function CartDrawer({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="checkoutAddress">
-                  Địa chỉ giao hàng <span className="req">*</span>
+                  {t('deliveryAddress')} <span className="req">*</span>
                 </label>
                 <textarea
                   id="checkoutAddress"
                   className="form-input form-textarea"
                   rows="2"
-                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
+                  placeholder={t('deliveryAddressPh')}
                   value={deliveryAddress}
                   onChange={(e) => setDeliveryAddress(e.target.value)}
                   required
@@ -284,7 +269,7 @@ export default function CartDrawer({
               </div>
 
               <div className="form-group">
-                <span className="form-label">Phương thức thanh toán</span>
+                <span className="form-label">{t('paymentMethod')}</span>
                 <div className="payment-methods">
                   <label className={`payment-option ${paymentMethod === 'cod' ? 'active' : ''}`}>
                     <input
@@ -298,8 +283,8 @@ export default function CartDrawer({
                       💵
                     </span>
                     <div>
-                      <strong>Tiền mặt (COD)</strong>
-                      <small>Thanh toán khi nhận nước</small>
+                      <strong>{t('payCod')}</strong>
+                      <small>{t('payCodSub')}</small>
                     </div>
                   </label>
                   <label className={`payment-option ${paymentMethod === 'bank' ? 'active' : ''}`}>
@@ -314,8 +299,8 @@ export default function CartDrawer({
                       🏦
                     </span>
                     <div>
-                      <strong>Chuyển khoản</strong>
-                      <small>Quét mã QR / Chuyển ngân hàng</small>
+                      <strong>{t('payBank')}</strong>
+                      <small>{t('payBankSub')}</small>
                     </div>
                   </label>
                 </div>
@@ -323,13 +308,13 @@ export default function CartDrawer({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="checkoutNote">
-                  Ghi chú cho quán / shipper
+                  {t('orderNote')}
                 </label>
                 <textarea
                   id="checkoutNote"
                   className="form-input form-textarea"
                   rows="2"
-                  placeholder="VD: Giao trước 15h, gọi trước khi đến, để riêng đá..."
+                  placeholder={t('orderNotePh')}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
@@ -338,7 +323,7 @@ export default function CartDrawer({
 
             <div className="cart-drawer-footer">
               <div className="cart-summary-row total">
-                <span>Tổng thanh toán</span>
+                <span>{t('totalPay')}</span>
                 <strong>{formatVND(subtotal)}</strong>
               </div>
               <button
@@ -346,7 +331,7 @@ export default function CartDrawer({
                 className="btn btn-primary btn-block btn-lg"
                 disabled={checkingOut}
               >
-                {checkingOut ? 'Đang gửi đơn...' : `Xác nhận đặt hàng (${formatVND(subtotal)})`}
+                {checkingOut ? t('sendingOrder') : `${t('confirmOrder')} (${formatVND(subtotal)})`}
               </button>
             </div>
           </form>

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function BobaCupCanvas({ isActive }) {
+  const { t } = useLanguage();
   const stageRef = useRef(null);
   const cupRef = useRef(null);
   const canvasRef = useRef(null);
@@ -8,7 +10,6 @@ export default function BobaCupCanvas({ isActive }) {
   const shakeTimerRef = useRef(null);
 
   const [isShaking, setIsShaking] = useState(false);
-  const [hintText, setHintText] = useState('Bấm vào ly để lắc trân châu');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -59,9 +60,9 @@ export default function BobaCupCanvas({ isActive }) {
       const slopeOffset = fluid.tilt * relX * (size * 0.072);
       const ripple =
         Math.sin(relX * Math.PI * 1.45 + fluid.phase + phaseOffset) *
-          (size * 0.022 * fluid.energy * ampScale) +
+        (size * 0.022 * fluid.energy * ampScale) +
         Math.cos(relX * Math.PI * 2.5 - fluid.phase * 1.35 + phaseOffset) *
-          (size * 0.01 * fluid.energy * ampScale);
+        (size * 0.01 * fluid.energy * ampScale);
       return SURFACE_Y * size + slopeOffset + ripple;
     };
 
@@ -446,11 +447,9 @@ export default function BobaCupCanvas({ isActive }) {
     setIsShaking(false);
     requestAnimationFrame(() => setIsShaking(true));
     engineRef.current?.shakeInteriorPearls();
-    setHintText('Đang lắc trân châu trong ly... 🧋');
     clearTimeout(shakeTimerRef.current);
     shakeTimerRef.current = setTimeout(() => {
       setIsShaking(false);
-      setHintText('Bấm vào ly để lắc trân châu');
     }, 900);
   };
 
@@ -496,7 +495,7 @@ export default function BobaCupCanvas({ isActive }) {
 
       <div className="boba-float-card card-bottom">
         <span className="bfc-dot" aria-hidden="true" />
-        <span id="bobaShakeHint">{hintText}</span>
+        <span id="bobaShakeHint">{isShaking ? t('bobaHintShake') : t('bobaHintIdle')}</span>
       </div>
     </div>
   );

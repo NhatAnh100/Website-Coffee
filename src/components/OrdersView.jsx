@@ -1,25 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDateVi, formatVND } from '../data/defaults.js';
-
-const STATUS_META = {
-  pending: { label: 'Chờ xác nhận', cls: 'status-pending' },
-  preparing: { label: 'Đang pha chế', cls: 'status-preparing' },
-  completed: { label: 'Hoàn thành', cls: 'status-completed' },
-  cancelled: { label: 'Đã hủy', cls: 'status-cancelled' }
-};
-
-const FILTER_TABS = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'pending', label: 'Chờ xác nhận' },
-  { id: 'preparing', label: 'Đang pha chế' },
-  { id: 'completed', label: 'Hoàn thành' },
-  { id: 'cancelled', label: 'Đã hủy' }
-];
-
-function getPaymentLabel(method) {
-  if (method === 'bank') return 'Chuyển khoản ngân hàng';
-  return 'Tiền mặt khi nhận hàng (COD)';
-}
+import { useLanguage } from '../i18n/translations.js';
 
 function getDaysInMonth(year, month) {
   if (!month) return 31;
@@ -40,15 +21,31 @@ export default function OrdersView({
   onCancelOrder,
   onAdminUpdateStatus
 }) {
+  const { lang, t, localizeOption } = useLanguage();
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
   const [dayFilter, setDayFilter] = useState('');
-  const [pageSize, setPageSize] = useState(10); // 10 | 20 | 'all'
+  const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [busyOrderId, setBusyOrderId] = useState(null);
   const listTopRef = useRef(null);
+
+  const STATUS_META = {
+    pending: { label: t('statusPending'), cls: 'status-pending' },
+    preparing: { label: t('statusPreparing'), cls: 'status-preparing' },
+    completed: { label: t('statusCompleted'), cls: 'status-completed' },
+    cancelled: { label: t('statusCancelled'), cls: 'status-cancelled' }
+  };
+
+  const FILTER_TABS = [
+    { id: 'all', label: t('statusAll') },
+    { id: 'pending', label: t('statusPending') },
+    { id: 'preparing', label: t('statusPreparing') },
+    { id: 'completed', label: t('statusCompleted') },
+    { id: 'cancelled', label: t('statusCancelled') }
+  ];
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -122,7 +119,8 @@ export default function OrdersView({
     return filteredOrders.slice(start, start + size);
   }, [filteredOrders, pageSize, safePage]);
 
-  const rangeStart = totalFiltered === 0 ? 0 : pageSize === 'all' ? 1 : (safePage - 1) * Number(pageSize) + 1;
+  const rangeStart =
+    totalFiltered === 0 ? 0 : pageSize === 'all' ? 1 : (safePage - 1) * Number(pageSize) + 1;
   const rangeEnd =
     totalFiltered === 0
       ? 0
@@ -163,15 +161,15 @@ export default function OrdersView({
     if (dayFilter && monthFilter && yearFilter) {
       return `${String(dayFilter).padStart(2, '0')}/${String(monthFilter).padStart(2, '0')}/${yearFilter}`;
     }
-    if (monthFilter && yearFilter) return `Tháng ${monthFilter}/${yearFilter}`;
-    if (yearFilter) return `Năm ${yearFilter}`;
+    if (monthFilter && yearFilter) return `${monthFilter}/${yearFilter}`;
+    if (yearFilter) return `${t('yearPrefix')} ${yearFilter}`;
     if (monthFilter && dayFilter) {
       return `${String(dayFilter).padStart(2, '0')}/${String(monthFilter).padStart(2, '0')}`;
     }
-    if (monthFilter) return `Tháng ${monthFilter}`;
-    if (dayFilter) return `Ngày ${dayFilter}`;
+    if (monthFilter) return `${t('monthPrefix')} ${monthFilter}`;
+    if (dayFilter) return `${t('dayPrefix')} ${dayFilter}`;
     return '';
-  }, [yearFilter, monthFilter, dayFilter]);
+  }, [yearFilter, monthFilter, dayFilter, lang]);
 
   const activeQuickPreset = useMemo(() => {
     if (!yearFilter && !monthFilter && !dayFilter) return 'all';
@@ -237,21 +235,17 @@ export default function OrdersView({
   const handleMonthChange = (val) => {
     setMonthFilter(val);
     const nextMax = getDaysInMonth(yearFilter, val);
-    if (dayFilter && Number(dayFilter) > nextMax) {
-      setDayFilter('');
-    }
+    if (dayFilter && Number(dayFilter) > nextMax) setDayFilter('');
   };
 
   const handleYearChange = (val) => {
     setYearFilter(val);
     const nextMax = getDaysInMonth(val, monthFilter);
-    if (dayFilter && Number(dayFilter) > nextMax) {
-      setDayFilter('');
-    }
+    if (dayFilter && Number(dayFilter) > nextMax) setDayFilter('');
   };
 
   const handleCancelClick = async (order) => {
-    if (!window.confirm(`Bạn có chắc muốn hủy Đơn #${order.order_code} không?`)) return;
+    if (!window.confirm(t('confirmCancelOrder', { code: order.order_code }))) return;
     setBusyOrderId(order.id);
     try {
       await onCancelOrder(order.id, order.order_code);
@@ -278,17 +272,15 @@ export default function OrdersView({
           <div>
             <div className="orders-kicker-row">
               <span className="section-kicker">
-                {isAdmin ? 'Bảng quản trị chủ quán' : 'Theo dõi & Chi tiết giao hàng'}
+                {isAdmin ? t('ordersAdminKicker') : t('ordersUserKicker')}
               </span>
               {isAdmin && <span className="admin-role-badge">👑 Admin</span>}
             </div>
             <h1 className="orders-page-title">
-              {isAdmin ? 'Quản lý tất cả đơn hàng' : 'Danh sách đơn hàng'}
+              {isAdmin ? t('ordersAdminTitle') : t('ordersUserTitle')}
             </h1>
             <p className="orders-page-sub">
-              {isAdmin
-                ? 'Xem tất cả đơn đặt nước từ khách hàng, duyệt xác nhận pha chế, hoàn thành đơn và theo dõi doanh thu.'
-                : 'Xem địa chỉ giao hàng, số điện thoại, trạng thái và chi tiết từng ly nước bạn đã đặt.'}
+              {isAdmin ? t('ordersAdminSub') : t('ordersUserSub')}
             </p>
           </div>
           <div className="orders-head-actions">
@@ -299,11 +291,11 @@ export default function OrdersView({
                 disabled={loadingOrders}
                 onClick={onRefreshOrders}
               >
-                {loadingOrders ? 'Đang tải...' : 'Làm mới'}
+                {loadingOrders ? t('loadingText') : t('refreshBtn')}
               </button>
             )}
             <button type="button" className="btn btn-primary" onClick={onGoMenu}>
-              + Đặt thêm nước
+              {t('addMoreDrinksBtn')}
             </button>
           </div>
         </section>
@@ -313,72 +305,62 @@ export default function OrdersView({
             <div className="orders-guest-icon" aria-hidden="true">
               🧾
             </div>
-            <h2>Đăng nhập để xem danh sách đơn hàng của bạn</h2>
-            <p>
-              Toàn bộ đơn hàng, địa chỉ giao hàng và trạng thái pha chế sẽ được đồng bộ tự động trên
-              mọi điện thoại và máy tính.
-            </p>
+            <h2>{t('ordersGuestTitle')}</h2>
+            <p>{t('ordersGuestSub')}</p>
             <div className="orders-guest-actions">
               <button
                 type="button"
                 className="btn btn-primary btn-lg"
                 onClick={() => onOpenAuth('login')}
               >
-                Đăng nhập ngay
+                {t('loginNowBtn')}
               </button>
               <button
                 type="button"
                 className="btn btn-outline btn-lg"
                 onClick={() => onOpenAuth('register')}
               >
-                Tạo tài khoản mới
+                {t('createAccountBtn')}
               </button>
             </div>
           </section>
         ) : (
           <>
             {isAdmin && (
-              <section className="admin-stats-grid" aria-label="Thống kê đơn hàng">
+              <section className="admin-stats-grid" aria-label="Order statistics">
                 <div className="admin-stat-card">
-                  <span>{activeTimeLabel ? `Đơn hàng (${activeTimeLabel})` : 'Tổng đơn hàng'}</span>
+                  <span>
+                    {activeTimeLabel ? `${t('statOrdersRange')} (${activeTimeLabel})` : t('statTotalOrders')}
+                  </span>
                   <strong>{adminStats.total}</strong>
                 </div>
                 <div className={`admin-stat-card ${adminStats.pendingCount > 0 ? 'is-alert' : ''}`}>
-                  <span>Chờ xác nhận</span>
+                  <span>{t('statPending')}</span>
                   <strong>{adminStats.pendingCount}</strong>
                 </div>
                 <div className="admin-stat-card">
-                  <span>Đang pha chế</span>
+                  <span>{t('statPreparing')}</span>
                   <strong>{adminStats.preparingCount}</strong>
                 </div>
                 <div className="admin-stat-card is-revenue">
                   <span>
-                    {activeTimeLabel ? `Doanh thu (${activeTimeLabel})` : 'Doanh thu (không tính hủy)'}
+                    {activeTimeLabel ? `${t('statRevenueRange')} (${activeTimeLabel})` : t('statRevenue')}
                   </span>
                   <strong>{formatVND(adminStats.revenue)}</strong>
                 </div>
               </section>
             )}
 
-            {/* Redesigned Unified Filter & Date Search Panel */}
-            <section ref={listTopRef} className="orders-filter-panel" aria-label="Bộ lọc và tìm kiếm đơn hàng">
-              {/* Row 1: Search + Year / Month / Day Selects */}
+            <section ref={listTopRef} className="orders-filter-panel">
               <div className="orders-filter-row-main">
                 <div className="orders-search-box">
-                  <svg
-                    className="search-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  >
+                  <svg className="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                     <circle cx="11" cy="11" r="7" />
                     <path d="M20 20l-3.5-3.5" />
                   </svg>
                   <input
                     type="text"
-                    placeholder="Tìm mã đơn (#0001), tên khách, SĐT, địa chỉ, tên món..."
+                    placeholder={t('ordersSearchPh')}
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
                   />
@@ -386,7 +368,7 @@ export default function OrdersView({
                     <button
                       type="button"
                       className="clear-search"
-                      aria-label="Xóa tìm kiếm"
+                      aria-label="Clear"
                       onClick={() => setSearchText('')}
                     >
                       &times;
@@ -394,61 +376,57 @@ export default function OrdersView({
                   )}
                 </div>
 
-                <div className="orders-date-selects" aria-label="Lọc theo năm, tháng, ngày">
+                <div className="orders-date-selects">
                   <select
                     className="orders-date-select"
-                    aria-label="Lọc theo năm"
                     value={yearFilter}
                     onChange={(e) => handleYearChange(e.target.value)}
                   >
-                    <option value="">Tất cả năm</option>
+                    <option value="">{t('allYears')}</option>
                     {availableYears.map((y) => (
                       <option key={y} value={String(y)}>
-                        Năm {y}
+                        {t('yearPrefix')} {y}
                       </option>
                     ))}
                   </select>
 
                   <select
                     className="orders-date-select"
-                    aria-label="Lọc theo tháng"
                     value={monthFilter}
                     onChange={(e) => handleMonthChange(e.target.value)}
                   >
-                    <option value="">Tất cả tháng</option>
+                    <option value="">{t('allMonths')}</option>
                     {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
                       <option key={m} value={String(m)}>
-                        Tháng {m}
+                        {t('monthPrefix')} {m}
                       </option>
                     ))}
                   </select>
 
                   <select
                     className="orders-date-select"
-                    aria-label="Lọc theo ngày"
                     value={dayFilter}
                     onChange={(e) => setDayFilter(e.target.value)}
                   >
-                    <option value="">Tất cả ngày</option>
+                    <option value="">{t('allDays')}</option>
                     {Array.from({ length: maxDays }, (_, idx) => idx + 1).map((d) => (
                       <option key={d} value={String(d)}>
-                        Ngày {String(d).padStart(2, '0')}
+                        {t('dayPrefix')} {String(d).padStart(2, '0')}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* Row 2: Quick Time Presets */}
               <div className="orders-quick-time-row">
-                <span className="orders-quick-label">📅 Lọc nhanh:</span>
+                <span className="orders-quick-label">{t('quickFilterLabel')}</span>
                 <div className="orders-quick-chips">
                   {[
-                    { id: 'all', label: 'Tất cả thời gian' },
-                    { id: 'today', label: 'Hôm nay' },
-                    { id: 'yesterday', label: 'Hôm qua' },
-                    { id: 'this-month', label: 'Tháng này' },
-                    { id: 'this-year', label: 'Năm nay' }
+                    { id: 'all', label: t('quickAll') },
+                    { id: 'today', label: t('quickToday') },
+                    { id: 'yesterday', label: t('quickYesterday') },
+                    { id: 'this-month', label: t('quickMonth') },
+                    { id: 'this-year', label: t('quickYear') }
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -464,9 +442,8 @@ export default function OrdersView({
 
               <div className="orders-filter-divider" />
 
-              {/* Row 3: Status Tabs + Result Count & Clear Button */}
               <div className="orders-status-row">
-                <div className="orders-filter-tabs" role="tablist" aria-label="Lọc theo trạng thái">
+                <div className="orders-filter-tabs" role="tablist">
                   {FILTER_TABS.map((tab) => {
                     const count =
                       tab.id === 'all'
@@ -490,7 +467,8 @@ export default function OrdersView({
 
                 <div className="orders-filter-meta">
                   <span className="orders-result-label">
-                    Hiển thị <strong>{rangeStart}–{rangeEnd}</strong> / {totalFiltered} đơn
+                    {t('showingText')} <strong>{rangeStart}–{rangeEnd}</strong> / {totalFiltered}{' '}
+                    {t('ordersUnit')}
                   </span>
                   {hasActiveFilters && (
                     <button
@@ -498,7 +476,7 @@ export default function OrdersView({
                       className="orders-reset-btn"
                       onClick={resetAllFilters}
                     >
-                      Xóa bộ lọc
+                      {t('clearFiltersBtn')}
                     </button>
                   )}
                 </div>
@@ -507,35 +485,24 @@ export default function OrdersView({
 
             {loadingOrders && orders.length === 0 ? (
               <div className="orders-empty-card">
-                <p>Đang tải danh sách đơn hàng từ hệ thống...</p>
+                <p>{t('loadingOrdersMsg')}</p>
               </div>
             ) : filteredOrders.length === 0 ? (
               <div className="orders-empty-card">
                 <div className="orders-guest-icon" aria-hidden="true">
                   🧋
                 </div>
-                <h3>
-                  {orders.length === 0
-                    ? 'Bạn chưa có đơn hàng nào'
-                    : 'Không tìm thấy đơn hàng phù hợp'}
-                </h3>
-                <p>
-                  {orders.length === 0
-                    ? 'Hãy chọn món nước yêu thích từ thực đơn để đặt đơn đầu tiên nhé!'
-                    : 'Thử đổi ngày/tháng/năm, trạng thái hoặc từ khóa tìm kiếm.'}
-                </p>
+                <h3>{orders.length === 0 ? t('emptyOrdersTitle') : t('emptyOrdersFilterTitle')}</h3>
+                <p>{orders.length === 0 ? t('emptyOrdersSub') : t('emptyOrdersFilterSub')}</p>
                 <button
                   type="button"
                   className="btn btn-primary"
                   onClick={() => {
-                    if (orders.length === 0) {
-                      onGoMenu();
-                    } else {
-                      resetAllFilters();
-                    }
+                    if (orders.length === 0) onGoMenu();
+                    else resetAllFilters();
                   }}
                 >
-                  {orders.length === 0 ? 'Xem thực đơn ngay' : 'Hiện tất cả đơn hàng'}
+                  {orders.length === 0 ? t('viewMenuNowBtn') : t('showAllOrdersBtn')}
                 </button>
               </div>
             ) : (
@@ -552,29 +519,34 @@ export default function OrdersView({
                     >
                       <div className="order-card-head">
                         <div className="order-card-head-left">
-                          <span className="order-code-badge">Đơn #{order.order_code}</span>
+                          <span className="order-code-badge">
+                            {t('orderPrefix')}
+                            {order.order_code}
+                          </span>
                           <span className={`order-status-pill ${statusInfo.cls}`}>
                             {statusInfo.label}
                           </span>
                           <span className="order-time-text">{formatDateVi(order.created_at)}</span>
                         </div>
                         <div className="order-card-total">
-                          <span>Tổng cộng ({order.total_items} ly)</span>
+                          <span>
+                            {t('total')} ({order.total_items} {t('cupsUnit')})
+                          </span>
                           <strong>{formatVND(order.total_price)}</strong>
                         </div>
                       </div>
 
                       <div className="order-card-grid">
                         <div className="order-delivery-box">
-                          <h4>Thông tin giao hàng</h4>
+                          <h4>{t('deliveryInfoTitle')}</h4>
                           <div className="order-info-rows">
                             <div className="order-info-row">
                               <span className="order-info-icon" aria-hidden="true">
                                 👤
                               </span>
                               <div>
-                                <small>Người nhận</small>
-                                <strong>{order.customer_name || 'Khách lẻ'}</strong>
+                                <small>{t('recipientLabel')}</small>
+                                <strong>{order.customer_name || t('guestCustomer')}</strong>
                               </div>
                             </div>
 
@@ -583,8 +555,8 @@ export default function OrdersView({
                                 📞
                               </span>
                               <div>
-                                <small>Số điện thoại</small>
-                                <strong>{order.customer_phone || 'Chưa cập nhật'}</strong>
+                                <small>{t('phoneLabel')}</small>
+                                <strong>{order.customer_phone || t('notUpdated')}</strong>
                               </div>
                             </div>
 
@@ -593,10 +565,8 @@ export default function OrdersView({
                                 📍
                               </span>
                               <div>
-                                <small>Địa chỉ giao hàng</small>
-                                <strong>
-                                  {order.delivery_address || 'Nhận tại quán / Chưa nhập địa chỉ'}
-                                </strong>
+                                <small>{t('addressLabel')}</small>
+                                <strong>{order.delivery_address || t('pickupOrEmpty')}</strong>
                               </div>
                             </div>
 
@@ -605,8 +575,12 @@ export default function OrdersView({
                                 💳
                               </span>
                               <div>
-                                <small>Thanh toán</small>
-                                <strong>{getPaymentLabel(order.payment_method)}</strong>
+                                <small>{t('paymentLabel')}</small>
+                                <strong>
+                                  {order.payment_method === 'bank'
+                                    ? t('payBankFull')
+                                    : t('payCodFull')}
+                                </strong>
                               </div>
                             </div>
 
@@ -616,7 +590,7 @@ export default function OrdersView({
                                   📝
                                 </span>
                                 <div>
-                                  <small>Ghi chú</small>
+                                  <small>{t('noteLabel')}</small>
                                   <strong>{order.note}</strong>
                                 </div>
                               </div>
@@ -625,15 +599,19 @@ export default function OrdersView({
                         </div>
 
                         <div className="order-items-box">
-                          <h4>Chi tiết món nước ({order.total_items} ly)</h4>
+                          <h4>
+                            {t('orderItemsTitle')} ({order.total_items} {t('cupsUnit')})
+                          </h4>
                           {items.length > 0 ? (
                             <div className="order-items-detail-list">
                               {items.map((item, idx) => {
                                 const opts = [
                                   `Size ${item.size || 'M'}`,
-                                  item.sugar,
-                                  item.ice,
-                                  ...(Array.isArray(item.toppings) ? item.toppings : [])
+                                  item.sugar ? localizeOption(item.sugar) : '',
+                                  item.ice ? localizeOption(item.ice) : '',
+                                  ...(Array.isArray(item.toppings)
+                                    ? item.toppings.map(localizeOption)
+                                    : [])
                                 ]
                                   .filter(Boolean)
                                   .join(' • ');
@@ -667,7 +645,7 @@ export default function OrdersView({
 
                       <div className="order-card-footer">
                         <div className="order-shop-origin">
-                          <span>🏪 Giao từ: Hà Phương Tea • 128 Nguyễn Huệ, Quận 1, TP.HCM</span>
+                          <span>{t('shipFromLabel')}</span>
                         </div>
                         <div className="order-card-actions">
                           {isAdmin ? (
@@ -679,7 +657,7 @@ export default function OrdersView({
                                   disabled={busyOrderId === order.id}
                                   onClick={() => handleStatusChange(order, 'preparing')}
                                 >
-                                  ✓ Xác nhận &amp; Pha chế
+                                  {t('approvePrepareBtn')}
                                 </button>
                               )}
                               {order.status === 'preparing' && (
@@ -689,20 +667,19 @@ export default function OrdersView({
                                   disabled={busyOrderId === order.id}
                                   onClick={() => handleStatusChange(order, 'completed')}
                                 >
-                                  ✓ Hoàn thành đơn
+                                  {t('completeOrderBtn')}
                                 </button>
                               )}
                               <select
                                 className="admin-status-select"
-                                aria-label={`Đổi trạng thái Đơn #${order.order_code}`}
                                 value={order.status}
                                 disabled={busyOrderId === order.id}
                                 onChange={(e) => handleStatusChange(order, e.target.value)}
                               >
-                                <option value="pending">Chờ xác nhận</option>
-                                <option value="preparing">Đang pha chế</option>
-                                <option value="completed">Hoàn thành</option>
-                                <option value="cancelled">Đã hủy</option>
+                                <option value="pending">{t('statusPending')}</option>
+                                <option value="preparing">{t('statusPreparing')}</option>
+                                <option value="completed">{t('statusCompleted')}</option>
+                                <option value="cancelled">{t('statusCancelled')}</option>
                               </select>
                             </>
                           ) : (
@@ -714,7 +691,7 @@ export default function OrdersView({
                                   disabled={busyOrderId === order.id}
                                   onClick={() => handleCancelClick(order)}
                                 >
-                                  {busyOrderId === order.id ? 'Đang hủy...' : 'Hủy đơn'}
+                                  {busyOrderId === order.id ? t('cancellingBtn') : t('cancelOrderBtn')}
                                 </button>
                               )}
                               {items.length > 0 && (
@@ -723,7 +700,7 @@ export default function OrdersView({
                                   className="btn btn-soft btn-sm"
                                   onClick={() => onReorder(items, order.order_code)}
                                 >
-                                  Đặt lại đơn này
+                                  {t('reorderBtn')}
                                 </button>
                               )}
                             </>
@@ -737,18 +714,18 @@ export default function OrdersView({
             )}
 
             {totalFiltered > 0 && (
-              <nav className="orders-pagination" aria-label="Phân trang danh sách đơn hàng">
+              <nav className="orders-pagination" aria-label="Pagination">
                 <div className="orders-pagination-left">
                   <span className="orders-page-info">
-                    Đang xem <strong>{rangeStart}–{rangeEnd}</strong> trong{' '}
-                    <strong>{totalFiltered}</strong> đơn
+                    {t('viewingRange')} <strong>{rangeStart}–{rangeEnd}</strong> {t('ofTotal')}{' '}
+                    <strong>{totalFiltered}</strong> {t('ordersUnit')}
                   </span>
-                  <div className="orders-pagesize-group" role="group" aria-label="Số đơn mỗi trang">
-                    <span className="orders-pagesize-label">Mỗi trang:</span>
+                  <div className="orders-pagesize-group" role="group">
+                    <span className="orders-pagesize-label">{t('perPageLabel')}</span>
                     {[
                       { value: 10, label: '10' },
                       { value: 20, label: '20' },
-                      { value: 'all', label: 'Tất cả' }
+                      { value: 'all', label: t('statusAll') }
                     ].map((opt) => (
                       <button
                         key={String(opt.value)}
@@ -770,7 +747,7 @@ export default function OrdersView({
                       disabled={safePage <= 1}
                       onClick={() => goToPage(safePage - 1)}
                     >
-                      ‹ Trước
+                      {t('prevPage')}
                     </button>
 
                     {pageNumbers.map((item, idx) =>
@@ -797,7 +774,7 @@ export default function OrdersView({
                       disabled={safePage >= totalPages}
                       onClick={() => goToPage(safePage + 1)}
                     >
-                      Sau ›
+                      {t('nextPage')}
                     </button>
                   </div>
                 )}

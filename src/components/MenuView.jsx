@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import PromoCarousel from './PromoCarousel.jsx';
 import { formatVND, getBadgeClass } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function MenuView({
   isActive,
@@ -27,16 +28,19 @@ export default function MenuView({
   onBulkPriceDelta,
   onOrderDrink
 }) {
+  const { lang, t, localizeCategory, localizeDrink } = useLanguage();
   const [editingPriceDrinkId, setEditingPriceDrinkId] = useState(null);
   const [inlinePriceValue, setInlinePriceValue] = useState('');
 
   const filteredDrinks = drinks
-    .filter((drink) => {
-      if (activeCategoryId !== 'all' && drink.categoryId !== activeCategoryId) return false;
+    .filter((rawDrink) => {
+      if (activeCategoryId !== 'all' && rawDrink.categoryId !== activeCategoryId) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
-        const cat = categories.find((c) => c.id === drink.categoryId);
-        const hay = `${drink.name} ${drink.desc || ''} ${cat?.name || ''}`.toLowerCase();
+        const locDrink = localizeDrink(rawDrink);
+        const cat = categories.find((c) => c.id === rawDrink.categoryId);
+        const locCat = cat ? localizeCategory(cat) : null;
+        const hay = `${rawDrink.name} ${locDrink.name} ${rawDrink.desc || ''} ${locDrink.desc || ''} ${cat?.name || ''} ${locCat?.name || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -44,11 +48,14 @@ export default function MenuView({
     .sort((a, b) => {
       if (sortBy === 'price-asc') return a.price - b.price;
       if (sortBy === 'price-desc') return b.price - a.price;
-      if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'vi');
+      if (sortBy === 'name-asc') {
+        return localizeDrink(a).name.localeCompare(localizeDrink(b).name, lang);
+      }
       return 0;
     });
 
-  const activeCategory = categories.find((c) => c.id === activeCategoryId);
+  const rawActiveCategory = categories.find((c) => c.id === activeCategoryId);
+  const activeCategory = rawActiveCategory ? localizeCategory(rawActiveCategory) : null;
 
   const startInlineEdit = (drink) => {
     setEditingPriceDrinkId(drink.id);
@@ -57,9 +64,7 @@ export default function MenuView({
 
   const commitInlinePrice = async (drinkId) => {
     const ok = await onSaveInlinePrice(drinkId, Number(inlinePriceValue));
-    if (ok) {
-      setEditingPriceDrinkId(null);
-    }
+    if (ok) setEditingPriceDrinkId(null);
   };
 
   const stepInlinePrice = (delta) => {
@@ -73,14 +78,14 @@ export default function MenuView({
         <aside
           id="sidebar"
           className={`sidebar ${mobileSidebarOpen ? 'open' : ''}`}
-          aria-label="Danh mục loại nước"
+          aria-label={t('sidebarLabel')}
         >
           <div className="sidebar-top mobile-only">
-            <span className="sidebar-mobile-title">Phân loại nước uống</span>
+            <span className="sidebar-mobile-title">{t('sidebarLabel')}</span>
             <button
               id="closeSidebarBtn"
               className="icon-btn"
-              aria-label="Đóng danh mục"
+              aria-label="Close"
               onClick={onCloseMobileSidebar}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -91,24 +96,22 @@ export default function MenuView({
 
           <div className="sidebar-section">
             <div className="sidebar-section-header">
-              <span className="sidebar-label">Phân loại nước uống</span>
+              <span className="sidebar-label">{t('sidebarLabel')}</span>
               {isAdmin && (
                 <button
                   id="openAddCategoryBtn"
                   className="mini-add-btn"
-                  title="Thêm loại nước mới"
-                  aria-label="Thêm loại nước mới"
                   onClick={onOpenAddCategory}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  <span>Thêm loại</span>
+                  <span>{t('addCategoryBtn')}</span>
                 </button>
               )}
             </div>
 
-            <nav id="categoryList" className="category-list" aria-label="Danh sách loại đồ uống">
+            <nav id="categoryList" className="category-list">
               <button
                 type="button"
                 className={`category-item ${activeCategoryId === 'all' ? 'active' : ''}`}
@@ -122,12 +125,13 @@ export default function MenuView({
                   <span className="category-icon" aria-hidden="true">
                     🍹
                   </span>
-                  <span className="category-name">Tất cả đồ uống</span>
+                  <span className="category-name">{t('allDrinks')}</span>
                 </span>
                 <span className="category-count">{drinks.length}</span>
               </button>
 
-              {categories.map((cat) => {
+              {categories.map((rawCat) => {
+                const cat = localizeCategory(rawCat);
                 const count = drinks.filter((d) => d.categoryId === cat.id).length;
                 return (
                   <button
@@ -156,7 +160,6 @@ export default function MenuView({
           {isAdmin && (
             <>
               <div className="sidebar-divider" />
-
               <div className="sidebar-footer">
                 <button
                   id="sidebarAddDrinkBtn"
@@ -166,7 +169,7 @@ export default function MenuView({
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  <span>Thêm nước uống</span>
+                  <span>{t('addDrinkBtn')}</span>
                 </button>
               </div>
             </>
@@ -179,7 +182,7 @@ export default function MenuView({
               <button
                 id="openSidebarBtn"
                 className="icon-btn mobile-only"
-                aria-label="Mở danh mục loại nước"
+                aria-label={t('sidebarLabel')}
                 onClick={onOpenMobileSidebar}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -194,7 +197,7 @@ export default function MenuView({
                 <input
                   type="text"
                   id="searchInput"
-                  placeholder="Tìm trà sữa, trà trái cây, matcha, cà phê..."
+                  placeholder={t('searchMenuPlaceholder')}
                   autoComplete="off"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
@@ -203,7 +206,7 @@ export default function MenuView({
                   <button
                     id="clearSearchBtn"
                     className="clear-search"
-                    aria-label="Xóa tìm kiếm"
+                    aria-label="Clear"
                     onClick={() => onSearchChange('')}
                   >
                     &times;
@@ -214,19 +217,16 @@ export default function MenuView({
 
             <div className="topbar-actions">
               <div className="sort-control">
-                <label htmlFor="sortSelect" className="sr-only">
-                  Sắp xếp
-                </label>
                 <select
                   id="sortSelect"
                   className="select-pill"
                   value={sortBy}
                   onChange={(e) => onSortChange(e.target.value)}
                 >
-                  <option value="default">Sắp xếp: Nổi bật</option>
-                  <option value="price-asc">Giá: Thấp → Cao</option>
-                  <option value="price-desc">Giá: Cao → Thấp</option>
-                  <option value="name-asc">Tên: A → Z</option>
+                  <option value="default">{t('sortDefault')}</option>
+                  <option value="price-asc">{t('sortPriceAsc')}</option>
+                  <option value="price-desc">{t('sortPriceDesc')}</option>
+                  <option value="name-asc">{t('sortNameAsc')}</option>
                 </select>
               </div>
 
@@ -235,31 +235,23 @@ export default function MenuView({
                   <button
                     id="headerQuickPriceBtn"
                     className={`btn btn-outline ${quickPriceMode ? 'active' : ''}`}
-                    title="Bật/tắt chế độ sửa giá trực tiếp"
                     onClick={() => {
                       setEditingPriceDrinkId(null);
                       onToggleQuickPrice(!quickPriceMode);
                     }}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 20h9" />
                       <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
                     </svg>
-                    <span className="hide-sm">Sửa giá</span>
+                    <span className="hide-sm">{t('editPriceBtn')}</span>
                   </button>
 
                   <button id="headerAddDrinkBtn" className="btn btn-primary" onClick={onOpenAddDrink}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
                       <path d="M12 5v14M5 12h14" />
                     </svg>
-                    <span className="hide-xs">Thêm nước uống</span>
+                    <span className="hide-xs">{t('addDrinkBtn')}</span>
                   </button>
                 </>
               )}
@@ -275,13 +267,10 @@ export default function MenuView({
             />
 
             {isAdmin && quickPriceMode && (
-              <section id="bulkPriceBar" className="bulk-price-bar" aria-label="Công cụ chỉnh giá hàng loạt">
+              <section id="bulkPriceBar" className="bulk-price-bar">
                 <div className="bulk-info">
-                  <span className="bulk-badge">Chế độ chỉnh sửa giá</span>
-                  <span className="bulk-hint">
-                    Bấm trực tiếp vào giá của từng món để sửa ngay, hoặc tăng/giảm nhanh toàn bộ
-                    danh mục đang xem:
-                  </span>
+                  <span className="bulk-badge">{t('bulkBadge')}</span>
+                  <span className="bulk-hint">{t('bulkHint')}</span>
                 </div>
                 <div className="bulk-actions">
                   {[-5000, -2000, 2000, 5000].map((delta) => (
@@ -303,7 +292,7 @@ export default function MenuView({
                       onToggleQuickPrice(false);
                     }}
                   >
-                    Xong
+                    {t('doneBtn')}
                   </button>
                 </div>
               </section>
@@ -313,22 +302,22 @@ export default function MenuView({
               <div>
                 <h2 id="activeCategoryTitle" className="catalog-title">
                   {activeCategoryId === 'all'
-                    ? 'Tất cả đồ uống'
+                    ? t('allDrinks')
                     : activeCategory
                       ? `${activeCategory.icon || ''} ${activeCategory.name}`
-                      : 'Thực đơn'}
+                      : t('navMenu')}
                 </h2>
                 <p id="activeCategorySubtitle" className="catalog-subtitle">
                   {activeCategoryId === 'all'
                     ? searchQuery
-                      ? `Kết quả tìm kiếm cho "${searchQuery}"`
-                      : 'Hiển thị toàn bộ thực đơn hiện có tại Hà Phương Tea'
-                    : activeCategory?.desc || 'Danh mục nước uống chọn lọc'}
+                      ? `${t('searchResultPrefix')} "${searchQuery}"`
+                      : t('allDrinksSubtitle')
+                    : activeCategory?.desc || t('categoryDefaultDesc')}
                 </p>
               </div>
               <div className="catalog-meta">
                 <span id="resultCountPill" className="count-pill">
-                  {filteredDrinks.length} món
+                  {filteredDrinks.length} {t('itemsCountUnit')}
                 </span>
               </div>
             </section>
@@ -338,22 +327,12 @@ export default function MenuView({
                 <div className="empty-icon" aria-hidden="true">
                   <svg viewBox="0 0 64 64" fill="none">
                     <circle cx="32" cy="32" r="28" fill="#FDF1EA" />
-                    <path
-                      d="M22 24h20l-2 20a3 3 0 0 1-3 2.7H27a3 3 0 0 1-3-2.7L22 24z"
-                      stroke="#C46334"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M19 24h26M32 24l3.5-8"
-                      stroke="#C46334"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
+                    <path d="M22 24h20l-2 20a3 3 0 0 1-3 2.7H27a3 3 0 0 1-3-2.7L22 24z" stroke="#C46334" strokeWidth="2.5" strokeLinejoin="round" />
+                    <path d="M19 24h26M32 24l3.5-8" stroke="#C46334" strokeWidth="2.5" strokeLinecap="round" />
                   </svg>
                 </div>
-                <h3>Không tìm thấy nước uống phù hợp</h3>
-                <p>Thử đổi từ khóa tìm kiếm, chọn loại nước khác hoặc thêm món mới vào thực đơn.</p>
+                <h3>{t('emptyMenuTitle')}</h3>
+                <p>{t('emptyMenuSub')}</p>
                 <div className="empty-actions">
                   <button
                     id="emptyClearBtn"
@@ -363,20 +342,25 @@ export default function MenuView({
                       onSelectCategory('all');
                     }}
                   >
-                    Xem tất cả món
+                    {t('viewAllDrinksBtn')}
                   </button>
                   {isAdmin && (
                     <button id="emptyAddBtn" className="btn btn-primary" onClick={onOpenAddDrink}>
-                      + Thêm nước uống
+                      + {t('addDrinkBtn')}
                     </button>
                   )}
                 </div>
               </div>
             ) : (
               <section id="drinkGrid" className="drink-grid" aria-live="polite">
-                {filteredDrinks.map((drink) => {
-                  const cat = categories.find((c) => c.id === drink.categoryId);
-                  const catName = cat ? cat.name : 'Đồ uống';
+                {filteredDrinks.map((rawDrink) => {
+                  const drink = localizeDrink(rawDrink);
+                  const rawCat = categories.find((c) => c.id === drink.categoryId);
+                  const catName = rawCat
+                    ? localizeCategory(rawCat).name
+                    : lang === 'en'
+                      ? 'Drink'
+                      : 'Đồ uống';
                   const isEditingPrice = editingPriceDrinkId === drink.id;
                   const hasOldPrice = drink.oldPrice && drink.oldPrice > drink.price;
                   const discountPct = hasOldPrice
@@ -399,7 +383,7 @@ export default function MenuView({
                         />
                         {drink.badge && (
                           <span className={`drink-badge ${getBadgeClass(drink.badge)}`}>
-                            {drink.badge}
+                            {drink.displayBadge || drink.badge}
                           </span>
                         )}
                         {isAdmin && (
@@ -407,17 +391,9 @@ export default function MenuView({
                             <button
                               type="button"
                               className="card-icon-btn"
-                              title="Chỉnh sửa thông tin & giảm giá"
                               onClick={() => onOpenEditDrink(drink.id)}
                             >
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                               </svg>
@@ -425,17 +401,9 @@ export default function MenuView({
                             <button
                               type="button"
                               className="card-icon-btn danger"
-                              title="Xóa món"
                               onClick={() => onDeleteDrink(drink.id)}
                             >
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <polyline points="3 6 5 6 21 6" />
                                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
                                 <path d="M10 11v6M14 11v6" />
@@ -448,9 +416,7 @@ export default function MenuView({
                       <div className="drink-body">
                         <span className="drink-category-tag">{catName}</span>
                         <h3 className="drink-name">{drink.name}</h3>
-                        <p className="drink-desc">
-                          {drink.desc || 'Hương vị thơm ngon, pha chế tươi mới theo yêu cầu.'}
-                        </p>
+                        <p className="drink-desc">{drink.desc || t('drinkDefaultDesc')}</p>
 
                         {isAdmin && isEditingPrice ? (
                           <div className="drink-footer is-editing">
@@ -459,7 +425,6 @@ export default function MenuView({
                                 <button
                                   type="button"
                                   className="inline-step-btn"
-                                  title="Giảm 1.000₫"
                                   onClick={() => stepInlinePrice(-1000)}
                                 >
                                   −
@@ -471,7 +436,6 @@ export default function MenuView({
                                   min="1000"
                                   step="1000"
                                   autoFocus
-                                  aria-label={`Nhập giá mới cho ${drink.name}`}
                                   onChange={(e) => setInlinePriceValue(e.target.value)}
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
@@ -485,7 +449,6 @@ export default function MenuView({
                                 <button
                                   type="button"
                                   className="inline-step-btn"
-                                  title="Tăng 1.000₫"
                                   onClick={() => stepInlinePrice(1000)}
                                 >
                                   +
@@ -497,14 +460,14 @@ export default function MenuView({
                                   className="inline-save-btn"
                                   onClick={() => commitInlinePrice(drink.id)}
                                 >
-                                  Lưu giá
+                                  {t('savePriceBtn')}
                                 </button>
                                 <button
                                   type="button"
                                   className="inline-cancel-btn"
                                   onClick={() => setEditingPriceDrinkId(null)}
                                 >
-                                  Hủy
+                                  {t('cancelBtn')}
                                 </button>
                               </div>
                             </div>
@@ -513,7 +476,6 @@ export default function MenuView({
                           <div className="drink-footer">
                             <div
                               className="drink-price-col"
-                              title={isAdmin && quickPriceMode ? 'Bấm để chỉnh sửa giá nhanh' : undefined}
                               onClick={() => {
                                 if (isAdmin && quickPriceMode) startInlineEdit(drink);
                               }}
@@ -533,16 +495,10 @@ export default function MenuView({
                               className="order-cta-btn"
                               onClick={() => onOrderDrink(drink.id)}
                             >
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.3"
-                                strokeLinecap="round"
-                              >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
                                 <path d="M12 5v14M5 12h14" />
                               </svg>
-                              <span>Chọn mua</span>
+                              <span>{t('chooseDrink')}</span>
                             </button>
                           </div>
                         )}

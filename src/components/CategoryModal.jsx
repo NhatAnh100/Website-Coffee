@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { CATEGORY_ICONS } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function CategoryModal({ isOpen, onClose, onSave }) {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState(CATEGORY_ICONS[0]);
   const [saving, setSaving] = useState(false);
@@ -38,11 +40,11 @@ export default function CategoryModal({ isOpen, onClose, onSave }) {
         <div className="modal-header">
           <div>
             <h3 id="categoryModalTitle" className="modal-title">
-              Thêm loại nước mới
+              {t('addCategoryTitle')}
             </h3>
-            <p className="modal-subtitle">Tạo nhóm phân loại đồ uống mới trên thực đơn</p>
+            <p className="modal-subtitle">{t('addCategorySub')}</p>
           </div>
-          <button className="icon-btn modal-close" aria-label="Đóng" onClick={onClose}>
+          <button className="icon-btn modal-close" aria-label="Close" onClick={onClose}>
             &times;
           </button>
         </div>
@@ -50,7 +52,7 @@ export default function CategoryModal({ isOpen, onClose, onSave }) {
         <form className="modal-body" onSubmit={handleSubmit}>
           <div className="form-group">
             <label htmlFor="newCategoryNameInput" className="form-label">
-              Tên loại nước <span className="req">*</span>
+              {t('categoryNameLabel')} <span className="req">*</span>
             </label>
             <input
               type="text"
@@ -84,10 +86,10 @@ export default function CategoryModal({ isOpen, onClose, onSave }) {
             <span />
             <div className="modal-footer-right">
               <button type="button" className="btn btn-outline" onClick={onClose}>
-                Hủy
+                {t('cancelBtn')}
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving || !name.trim()}>
-                {saving ? 'Đang tạo...' : 'Thêm loại nước'}
+                {saving ? t('creatingBtn') : t('addCategorySubmit')}
               </button>
             </div>
           </div>

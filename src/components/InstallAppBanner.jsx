@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLanguage } from '../i18n/translations.js';
 
 function isRunningStandalone() {
   return (
@@ -12,6 +13,7 @@ function isIosDevice() {
 }
 
 export default function InstallAppBanner({ onToast }) {
+  const { t } = useLanguage();
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [installed, setInstalled] = useState(() => isRunningStandalone());
   const [dismissed, setDismissed] = useState(() => {
@@ -76,15 +78,15 @@ export default function InstallAppBanner({ onToast }) {
         <div className="pwa-install-pill" role="region" aria-label="Cài ứng dụng Hà Phương Tea">
           <img src="./icons/icon-192.png" alt="Icon Hà Phương Tea" className="pwa-install-icon" />
           <div className="pwa-install-copy">
-            <strong>Cài app Hà Phương Tea</strong>
-            <span>Mở toàn màn hình, đặt nước cực nhanh</span>
+            <strong>{t('pwaTitle')}</strong>
+            <span>{t('pwaSub')}</span>
           </div>
           <button
             type="button"
             className="btn btn-primary btn-sm pwa-install-btn"
             onClick={handleInstallClick}
           >
-            Cài ngay
+            {t('pwaInstallNow')}
           </button>
           <button
             type="button"

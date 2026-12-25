@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PRESET_IMAGES, compressImageFile, formatVND } from '../data/defaults.js';
+import { useLanguage } from '../i18n/translations.js';
 
 export default function DrinkModal({
   isOpen,
@@ -11,6 +12,7 @@ export default function DrinkModal({
   onDelete,
   onToast
 }) {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [badge, setBadge] = useState('Mới');
@@ -155,13 +157,11 @@ export default function DrinkModal({
         <div className="modal-header">
           <div>
             <h3 id="drinkModalTitle" className="modal-title">
-              {editingDrink ? 'Chỉnh sửa nước uống' : 'Thêm nước uống mới'}
+              {editingDrink ? t('editDrinkTitle') : t('addDrinkTitle')}
             </h3>
-            <p className="modal-subtitle">
-              Điền thông tin đồ uống và thiết lập giá bán ngay trên thực đơn.
-            </p>
+            <p className="modal-subtitle">{t('drinkModalSub')}</p>
           </div>
-          <button className="icon-btn modal-close" aria-label="Đóng" onClick={onClose}>
+          <button className="icon-btn modal-close" aria-label="Close" onClick={onClose}>
             &times;
           </button>
         </div>
@@ -171,7 +171,7 @@ export default function DrinkModal({
             <div className="form-col">
               <div className="form-group">
                 <label htmlFor="drinkNameInput" className="form-label">
-                  Tên nước uống <span className="req">*</span>
+                  {t('drinkNameLabel')} <span className="req">*</span>
                 </label>
                 <input
                   type="text"
@@ -465,21 +465,21 @@ export default function DrinkModal({
                 className="btn btn-danger-ghost"
                 onClick={() => onDelete(editingDrink.id)}
               >
-                Xóa món này
+                {t('deleteDrinkBtn')}
               </button>
             ) : (
               <span />
             )}
             <div className="modal-footer-right">
               <button type="button" className="btn btn-outline" onClick={onClose}>
-                Hủy
+                {t('cancelBtn')}
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving
-                  ? 'Đang lưu...'
+                  ? t('savingBtn')
                   : editingDrink
-                    ? 'Cập nhật món'
-                    : 'Thêm vào thực đơn'}
+                    ? t('updateDrinkSubmit')
+                    : t('addDrinkSubmit')}
               </button>
             </div>
           </div>
