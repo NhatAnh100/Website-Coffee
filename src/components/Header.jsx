@@ -96,7 +96,18 @@ export default function Header({
             onClick={() => onSwitchView('orders')}
           >
             <span>{t('navOrders')}</span>
-            {user && ordersCount > 0 && <span className="nav-count-dot">{ordersCount}</span>}
+            {user && ordersCount > 0 && (
+              <span
+                className="nav-count-dot"
+                title={
+                  lang === 'en'
+                    ? `${ordersCount} order${ordersCount > 1 ? 's' : ''} awaiting confirmation`
+                    : `${ordersCount} đơn hàng chờ xác nhận`
+                }
+              >
+                {ordersCount}
+              </span>
+            )}
           </button>
         </nav>
 

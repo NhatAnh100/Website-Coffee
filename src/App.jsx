@@ -673,6 +673,7 @@ export default function App() {
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const pendingOrdersCount = orders.filter((o) => !o.status || o.status === 'pending').length;
   const editingDrink = drinkModalState.drinkId
     ? drinks.find((d) => d.id === drinkModalState.drinkId) || null
     : null;
@@ -694,7 +695,7 @@ export default function App() {
         currentView={currentView}
         onSwitchView={(v) => switchView(v)}
         cartCount={cartCount}
-        ordersCount={orders.length}
+        ordersCount={pendingOrdersCount}
         onOpenCart={() => setCartOpen(true)}
         user={user}
         profile={profile}
