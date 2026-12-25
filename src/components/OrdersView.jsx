@@ -328,24 +328,36 @@ export default function OrdersView({
           <>
             {isAdmin && (
               <section className="admin-stats-grid" aria-label="Order statistics">
-                <div className="admin-stat-card">
-                  <span>
-                    {activeTimeLabel ? `${t('statOrdersRange')} (${activeTimeLabel})` : t('statTotalOrders')}
-                  </span>
+                <div className="admin-stat-card is-total">
+                  <div className="admin-stat-top">
+                    <span>
+                      {activeTimeLabel ? `${t('statOrdersRange')} (${activeTimeLabel})` : t('statTotalOrders')}
+                    </span>
+                    <em className="admin-stat-icon" aria-hidden="true">🧾</em>
+                  </div>
                   <strong>{adminStats.total}</strong>
                 </div>
-                <div className={`admin-stat-card ${adminStats.pendingCount > 0 ? 'is-alert' : ''}`}>
-                  <span>{t('statPending')}</span>
+                <div className={`admin-stat-card is-pending ${adminStats.pendingCount > 0 ? 'is-alert' : ''}`}>
+                  <div className="admin-stat-top">
+                    <span>{t('statPending')}</span>
+                    <em className="admin-stat-icon" aria-hidden="true">⏳</em>
+                  </div>
                   <strong>{adminStats.pendingCount}</strong>
                 </div>
-                <div className="admin-stat-card">
-                  <span>{t('statPreparing')}</span>
+                <div className="admin-stat-card is-preparing">
+                  <div className="admin-stat-top">
+                    <span>{t('statPreparing')}</span>
+                    <em className="admin-stat-icon" aria-hidden="true">🧋</em>
+                  </div>
                   <strong>{adminStats.preparingCount}</strong>
                 </div>
                 <div className="admin-stat-card is-revenue">
-                  <span>
-                    {activeTimeLabel ? `${t('statRevenueRange')} (${activeTimeLabel})` : t('statRevenue')}
-                  </span>
+                  <div className="admin-stat-top">
+                    <span>
+                      {activeTimeLabel ? `${t('statRevenueRange')} (${activeTimeLabel})` : t('statRevenue')}
+                    </span>
+                    <em className="admin-stat-icon" aria-hidden="true">💰</em>
+                  </div>
                   <strong>{formatVND(adminStats.revenue)}</strong>
                 </div>
               </section>
