@@ -21,6 +21,9 @@ function translateSupabaseAuthError(message) {
   if (msg.includes('rate limit') || msg.includes('too many requests')) {
     return 'Bạn thao tác hơi nhanh, vui lòng đợi một lát rồi thử lại nhé.';
   }
+  if (msg.includes('token has expired') || msg.includes('otp_expired') || msg.includes('invalid') && msg.includes('token')) {
+    return 'Mã OTP chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra lại hoặc bấm gửi lại mã mới.';
+  }
   return message || 'Có lỗi xảy ra, vui lòng thử lại.';
 }
 
@@ -52,6 +55,18 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPw, setShowNewPw] = useState(false);
 
+  // OTP Verification fields
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpMeta, setOtpMeta] = useState({ fullName: '', phone: '' });
+  const [otpCode, setOtpCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
@@ -64,6 +79,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
       setShowNewPw(false);
       setNewPassword('');
       setConfirmNewPassword('');
+      setOtpCode('');
     }
   }, [isOpen, initialMode]);
 
@@ -76,27 +92,81 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
     setNeedsResendEmail('');
   };
 
-  const handleResendConfirmation = async () => {
-    if (!needsResendEmail || resending) return;
+  const handleResendConfirmation = async (targetEmailOverride = '') => {
+    const targetEmail = (targetEmailOverride || otpEmail || needsResendEmail || '').trim().toLowerCase();
+    if (!targetEmail || resending || resendCooldown > 0) return;
     setResending(true);
     setError('');
     try {
-      const redirectTo = `${window.location.origin}${window.location.pathname}`;
       const { error: resendErr } = await supabase.auth.resend({
         type: 'signup',
-        email: needsResendEmail,
-        options: { emailRedirectTo: redirectTo }
+        email: targetEmail
       });
       if (resendErr) {
         setError(translateSupabaseAuthError(resendErr.message));
       } else {
+        setOtpEmail(targetEmail);
+        setOtpCode('');
+        setMode('verify-otp');
+        setResendCooldown(60);
         setNotice(
-          `Đã gửi lại email xác nhận tới ${needsResendEmail}. Bạn hãy mở email mới nhất và bấm link xác nhận nhé!`
+          `Đã gửi mã xác thực OTP mới tới ${targetEmail}. Vui lòng mở Gmail lấy mã số và nhập vào ô bên dưới.`
         );
         setNeedsResendEmail('');
       }
     } finally {
       setResending(false);
+    }
+  };
+
+  const handleVerifyOtpSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+
+    const cleanCode = otpCode.replace(/\D+/g, '').trim();
+    if (cleanCode.length < 6 || cleanCode.length > 8) {
+      setError('Vui lòng nhập đầy đủ mã OTP (6 đến 8 chữ số) được gửi trong email.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { data, error: verifyErr } = await supabase.auth.verifyOtp({
+        email: otpEmail,
+        token: cleanCode,
+        type: 'signup'
+      });
+
+      if (verifyErr) {
+        setError(translateSupabaseAuthError(verifyErr.message));
+        return;
+      }
+
+      const verifiedUser = data?.user;
+      if (verifiedUser) {
+        const finalName =
+          otpMeta.fullName ||
+          verifiedUser.user_metadata?.full_name ||
+          otpEmail.split('@')[0];
+        const finalPhone = otpMeta.phone || verifiedUser.user_metadata?.phone || '';
+
+        await supabase.from('profiles').upsert(
+          {
+            id: verifiedUser.id,
+            full_name: finalName,
+            phone: finalPhone,
+            email: verifiedUser.email || otpEmail
+          },
+          { onConflict: 'id' }
+        );
+        onAuthSuccess(`Xác thực OTP thành công! Chào mừng ${finalName} đến với Hà Phương Tea.`);
+      } else {
+        onAuthSuccess('Xác thực tài khoản thành công!');
+      }
+      onClose();
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -218,10 +288,15 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         onAuthSuccess(`Đăng ký thành công! Xin chào ${fullName}.`);
         onClose();
       } else {
-        setNotice(
-          'Đăng ký thành công! Vui lòng mở hộp thư email (cả mục Spam/Quảng cáo nếu chưa thấy) và bấm vào link xác nhận để kích hoạt tài khoản.'
-        );
+        setOtpEmail(email);
+        setOtpMeta({ fullName, phone });
+        setOtpCode('');
+        setResendCooldown(60);
         setLoginEmail(email);
+        setMode('verify-otp');
+        setNotice(
+          `Đã gửi mã xác thực OTP tới ${email}. Bạn hãy mở Gmail (kiểm tra cả mục Spam nếu chưa thấy) và nhập mã vào ô bên dưới.`
+        );
       }
     } finally {
       setSubmitting(false);
@@ -288,22 +363,27 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
   const isRegister = mode === 'register';
   const isForgot = mode === 'forgot';
   const isReset = mode === 'reset';
+  const isVerifyOtp = mode === 'verify-otp';
 
-  const modalTitle = isReset
-    ? 'Đặt mật khẩu mới'
-    : isForgot
-      ? 'Quên mật khẩu'
-      : isRegister
-        ? 'Đăng ký tài khoản'
-        : 'Đăng nhập';
+  const modalTitle = isVerifyOtp
+    ? 'Nhập mã xác thực OTP'
+    : isReset
+      ? 'Đặt mật khẩu mới'
+      : isForgot
+        ? 'Quên mật khẩu'
+        : isRegister
+          ? 'Đăng ký tài khoản'
+          : 'Đăng nhập';
 
-  const modalSubtitle = isReset
-    ? 'Nhập mật khẩu mới cho tài khoản Hà Phương Tea của bạn'
-    : isForgot
-      ? 'Nhập email đã đăng ký để nhận link đặt lại mật khẩu'
-      : isRegister
-        ? 'Tạo tài khoản đồng bộ trên mọi thiết bị với Supabase'
-        : 'Đăng nhập để quản lý đơn hàng và thực đơn Hà Phương Tea';
+  const modalSubtitle = isVerifyOtp
+    ? 'Nhập mã số OTP vừa gửi về email để kích hoạt tài khoản'
+    : isReset
+      ? 'Nhập mật khẩu mới cho tài khoản Hà Phương Tea của bạn'
+      : isForgot
+        ? 'Nhập email đã đăng ký để nhận link đặt lại mật khẩu'
+        : isRegister
+          ? 'Tạo tài khoản đồng bộ trên mọi thiết bị với Supabase'
+          : 'Đăng nhập để quản lý đơn hàng và thực đơn Hà Phương Tea';
 
   return (
     <div
@@ -327,7 +407,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
         </div>
 
         <div className="modal-body">
-          {!isForgot && !isReset && (
+          {!isForgot && !isReset && !isVerifyOtp && (
             <div className="auth-tabs" role="tablist">
               <button
                 type="button"
@@ -354,15 +434,33 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
             <div className="auth-error" role="alert">
               <div>{error}</div>
               {needsResendEmail && (
-                <button
-                  type="button"
-                  className="auth-link-btn"
-                  style={{ marginTop: 6 }}
-                  disabled={resending}
-                  onClick={handleResendConfirmation}
-                >
-                  {resending ? 'Đang gửi lại...' : 'Gửi lại email xác nhận ngay'}
-                </button>
+                <div className="otp-inline-actions">
+                  <button
+                    type="button"
+                    className="auth-link-btn"
+                    onClick={() => {
+                      setOtpEmail(needsResendEmail);
+                      setOtpCode('');
+                      setError('');
+                      setMode('verify-otp');
+                    }}
+                  >
+                    Nhập mã OTP đã nhận
+                  </button>
+                  <span>•</span>
+                  <button
+                    type="button"
+                    className="auth-link-btn"
+                    disabled={resending || resendCooldown > 0}
+                    onClick={() => handleResendConfirmation(needsResendEmail)}
+                  >
+                    {resending
+                      ? 'Đang gửi...'
+                      : resendCooldown > 0
+                        ? `Gửi lại sau ${resendCooldown}s`
+                        : 'Gửi lại mã OTP'}
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -373,7 +471,66 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose, onAu
             </div>
           )}
 
-          {isReset ? (
+          {isVerifyOtp ? (
+            <form className="auth-form" noValidate onSubmit={handleVerifyOtpSubmit}>
+              <div className="otp-email-pill">
+                <span>📧 Mã gửi tới:</span>
+                <strong>{otpEmail}</strong>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="otpCodeInput">
+                  Mã xác thực OTP <span className="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="otpCodeInput"
+                  className="form-input otp-code-input"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={8}
+                  placeholder="Nhập mã OTP từ Gmail"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/[^\d]/g, '').slice(0, 8))}
+                  autoFocus
+                  required
+                />
+                <span className="field-hint">
+                  Nhập đúng dãy 6–8 chữ số trong email xác thực của bạn.
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-block btn-lg"
+                disabled={submitting || otpCode.length < 6}
+              >
+                {submitting ? 'Đang xác thực...' : 'Xác nhận mã OTP'}
+              </button>
+
+              <div className="otp-footer-row">
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  disabled={resending || resendCooldown > 0}
+                  onClick={() => handleResendConfirmation(otpEmail)}
+                >
+                  {resending
+                    ? 'Đang gửi lại mã...'
+                    : resendCooldown > 0
+                      ? `Gửi lại mã sau ${resendCooldown}s`
+                      : 'Gửi lại mã OTP'}
+                </button>
+                <button
+                  type="button"
+                  className="auth-link-btn"
+                  onClick={() => switchMode('register')}
+                >
+                  Đổi email khác
+                </button>
+              </div>
+            </form>
+          ) : isReset ? (
             <form className="auth-form" noValidate onSubmit={handleResetPasswordSubmit}>
               <div className="form-group">
                 <label className="form-label" htmlFor="newPasswordInput">

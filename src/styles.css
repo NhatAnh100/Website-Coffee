@@ -536,6 +536,64 @@ img {
   text-decoration: underline;
 }
 
+.auth-link-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.otp-email-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  margin-bottom: 14px;
+}
+
+.otp-email-pill strong {
+  color: var(--ink-primary);
+  word-break: break-all;
+}
+
+.otp-code-input {
+  height: 52px;
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  padding: 0 14px;
+}
+
+.otp-code-input::placeholder {
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  color: var(--ink-muted);
+}
+
+.otp-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.otp-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
 .account-profile-card {
   display: flex;
   align-items: center;
