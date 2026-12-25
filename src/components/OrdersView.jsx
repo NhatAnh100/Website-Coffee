@@ -467,7 +467,7 @@ export default function OrdersView({
                         type="button"
                         role="tab"
                         aria-selected={statusFilter === tab.id}
-                        className={`orders-filter-chip ${statusFilter === tab.id ? 'active' : ''}`}
+                        className={`orders-filter-chip tab-${tab.id} ${statusFilter === tab.id ? 'active' : ''}`}
                         onClick={() => setStatusFilter(tab.id)}
                       >
                         <span>{tab.label}</span>

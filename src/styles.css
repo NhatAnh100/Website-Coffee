@@ -1017,33 +1017,142 @@ img {
   background: var(--bg-surface);
   color: var(--ink-secondary);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.16s ease;
 }
 
 .orders-filter-chip:hover {
-  border-color: var(--accent);
-  color: var(--ink-primary);
-}
-
-.orders-filter-chip.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #FFFFFF;
+  transform: translateY(-1px);
 }
 
 .orders-chip-count {
   font-size: 0.72rem;
   font-weight: 800;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   background: var(--bg-subtle);
   color: var(--ink-muted);
 }
 
+/* Distinct status colors matching admin stat cards */
+.orders-filter-chip.tab-all {
+  background: #EFF6FF;
+  border-color: rgba(37, 99, 235, 0.28);
+  color: #1D4ED8;
+}
+
+.orders-filter-chip.tab-all .orders-chip-count {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1E40AF;
+}
+
+.orders-filter-chip.tab-all:hover {
+  background: #DBEAFE;
+  border-color: #2563EB;
+}
+
+.orders-filter-chip.tab-all.active {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+.orders-filter-chip.tab-pending {
+  background: #FFF7ED;
+  border-color: rgba(234, 88, 12, 0.30);
+  color: #C2410C;
+}
+
+.orders-filter-chip.tab-pending .orders-chip-count {
+  background: rgba(234, 88, 12, 0.15);
+  color: #9A3412;
+}
+
+.orders-filter-chip.tab-pending:hover {
+  background: #FFEDD5;
+  border-color: #EA580C;
+}
+
+.orders-filter-chip.tab-pending.active {
+  background: #EA580C;
+  border-color: #EA580C;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+}
+
+.orders-filter-chip.tab-preparing {
+  background: #FAF5FF;
+  border-color: rgba(147, 51, 234, 0.28);
+  color: #7E22CE;
+}
+
+.orders-filter-chip.tab-preparing .orders-chip-count {
+  background: rgba(147, 51, 234, 0.14);
+  color: #6B21A8;
+}
+
+.orders-filter-chip.tab-preparing:hover {
+  background: #F3E8FF;
+  border-color: #9333EA;
+}
+
+.orders-filter-chip.tab-preparing.active {
+  background: #9333EA;
+  border-color: #9333EA;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(147, 51, 234, 0.28);
+}
+
+.orders-filter-chip.tab-completed {
+  background: #ECFDF5;
+  border-color: rgba(5, 150, 105, 0.28);
+  color: #047857;
+}
+
+.orders-filter-chip.tab-completed .orders-chip-count {
+  background: rgba(5, 150, 105, 0.14);
+  color: #065F46;
+}
+
+.orders-filter-chip.tab-completed:hover {
+  background: #D1FAE5;
+  border-color: #059669;
+}
+
+.orders-filter-chip.tab-completed.active {
+  background: #059669;
+  border-color: #059669;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28);
+}
+
+.orders-filter-chip.tab-cancelled {
+  background: #FEF2F2;
+  border-color: rgba(220, 38, 38, 0.26);
+  color: #B91C1C;
+}
+
+.orders-filter-chip.tab-cancelled .orders-chip-count {
+  background: rgba(220, 38, 38, 0.13);
+  color: #991B1B;
+}
+
+.orders-filter-chip.tab-cancelled:hover {
+  background: #FEE2E2;
+  border-color: #DC2626;
+}
+
+.orders-filter-chip.tab-cancelled.active {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.26);
+}
+
 .orders-filter-chip.active .orders-chip-count {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.26);
   color: #FFFFFF;
 }
 
