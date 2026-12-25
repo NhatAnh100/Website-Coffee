@@ -30,14 +30,68 @@ export default function OrdersView({
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [busyOrderId, setBusyOrderId] = useState(null);
+  const [cancelModalOrder, setCancelModalOrder] = useState(null);
+  const [cancelModalMode, setCancelModalMode] = useState('cancel'); // 'cancel' | 'edit'
+  const [cancelReasonText, setCancelReasonText] = useState('');
+  const [cancelReasonErr, setCancelReasonErr] = useState('');
   const listTopRef = useRef(null);
 
   const STATUS_META = {
-    pending: { label: t('statusPending'), cls: 'status-pending' },
-    preparing: { label: t('statusPreparing'), cls: 'status-preparing' },
-    completed: { label: t('statusCompleted'), cls: 'status-completed' },
-    cancelled: { label: t('statusCancelled'), cls: 'status-cancelled' }
+    pending: {
+      label: t('statusPending'),
+      cls: 'status-pending',
+      icon: '⏳',
+      message: t('statusMsgPending')
+    },
+    preparing: {
+      label: t('statusPreparing'),
+      cls: 'status-preparing',
+      icon: '🧋',
+      message: t('statusMsgPreparing')
+    },
+    completed: {
+      label: t('statusCompleted'),
+      cls: 'status-completed',
+      icon: '✅',
+      message: t('statusMsgCompleted')
+    },
+    cancelled: {
+      label: t('statusCancelled'),
+      cls: 'status-cancelled',
+      icon: '❌',
+      message: t('statusMsgCancelled')
+    }
   };
+
+  const CANCEL_PRESETS = isAdmin
+    ? lang === 'en'
+      ? [
+          'Out of ingredients / item unavailable',
+          'Store is currently overloaded',
+          'Unable to reach customer by phone',
+          'Delivery address is out of service area',
+          'Customer requested cancellation'
+        ]
+      : [
+          'Hết nguyên liệu / hết món',
+          'Quán đang quá tải đơn hàng',
+          'Không liên hệ được khách hàng',
+          'Địa chỉ giao hàng ngoài phạm vi',
+          'Khách yêu cầu hủy đơn'
+        ]
+    : lang === 'en'
+      ? [
+          'Want to change drink / size / toppings',
+          'Entered wrong address or phone number',
+          'Ordered wrong quantity',
+          'No longer need this order'
+        ]
+      : [
+          'Muốn đổi món / đổi size / topping',
+          'Nhập nhầm địa chỉ hoặc số điện thoại',
+          'Đặt nhầm số lượng ly',
+          'Không còn nhu cầu đặt nữa'
+        ];
 
   const FILTER_TABS = [
     { id: 'all', label: t('statusAll') },
@@ -87,6 +141,7 @@ export default function OrdersView({
           order.delivery_address,
           order.items_summary,
           order.note,
+          order.cancel_reason,
           formatDateVi(order.created_at)
         ]
           .filter(Boolean)
@@ -244,11 +299,43 @@ export default function OrdersView({
     if (dayFilter && Number(dayFilter) > nextMax) setDayFilter('');
   };
 
-  const handleCancelClick = async (order) => {
-    if (!window.confirm(t('confirmCancelOrder', { code: order.order_code }))) return;
-    setBusyOrderId(order.id);
+  const openCancelModal = (order, mode = 'cancel') => {
+    setCancelModalOrder(order);
+    setCancelModalMode(mode);
+    setCancelReasonText(order?.cancel_reason || '');
+    setCancelReasonErr('');
+  };
+
+  const closeCancelModal = () => {
+    setCancelModalOrder(null);
+    setCancelReasonText('');
+    setCancelReasonErr('');
+  };
+
+  const handleConfirmCancelSubmit = async (e) => {
+    e.preventDefault();
+    if (!cancelModalOrder) return;
+    const cleanReason = cancelReasonText.trim();
+    if (cleanReason.length < 3) {
+      setCancelReasonErr(t('cancelReasonRequired'));
+      return;
+    }
+
+    const target = cancelModalOrder;
+    setBusyOrderId(target.id);
     try {
-      await onCancelOrder(order.id, order.order_code);
+      if (isAdmin && onAdminUpdateStatus) {
+        await onAdminUpdateStatus(
+          target.id,
+          target.order_code,
+          'cancelled',
+          STATUS_META.cancelled.label,
+          cleanReason
+        );
+      } else if (onCancelOrder) {
+        await onCancelOrder(target.id, target.order_code, cleanReason);
+      }
+      closeCancelModal();
     } finally {
       setBusyOrderId(null);
     }
@@ -256,6 +343,10 @@ export default function OrdersView({
 
   const handleStatusChange = async (order, nextStatus) => {
     if (!onAdminUpdateStatus || order.status === nextStatus) return;
+    if (nextStatus === 'cancelled') {
+      openCancelModal(order, 'cancel');
+      return;
+    }
     const meta = STATUS_META[nextStatus] || STATUS_META.pending;
     setBusyOrderId(order.id);
     try {
@@ -548,6 +639,45 @@ export default function OrdersView({
                         </div>
                       </div>
 
+                      <div className={`order-status-banner ${statusInfo.cls}`}>
+                        <span className="order-status-banner-icon" aria-hidden="true">
+                          {statusInfo.icon}
+                        </span>
+                        <div className="order-status-banner-body">
+                          {order.status === 'cancelled' ? (
+                            <>
+                              <div className="order-cancel-headline">
+                                <strong>{statusInfo.message}</strong>
+                                {order.cancelled_by && (
+                                  <span className="order-cancelled-by-tag">
+                                    {order.cancelled_by === 'admin'
+                                      ? t('cancelledByAdmin')
+                                      : t('cancelledByCustomer')}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="order-cancel-reason-line">
+                                <span className="order-cancel-reason-label">
+                                  {t('cancelReasonLabel')}
+                                </span>{' '}
+                                <span>{order.cancel_reason || t('cancelReasonNone')}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <span className="order-status-banner-text">{statusInfo.message}</span>
+                          )}
+                        </div>
+                        {isAdmin && order.status === 'cancelled' && (
+                          <button
+                            type="button"
+                            className="order-edit-reason-btn"
+                            onClick={() => openCancelModal(order, 'edit')}
+                          >
+                            {t('editCancelReasonBtn')}
+                          </button>
+                        )}
+                      </div>
+
                       <div className="order-card-grid">
                         <div className="order-delivery-box">
                           <h4>{t('deliveryInfoTitle')}</h4>
@@ -701,7 +831,7 @@ export default function OrdersView({
                                   type="button"
                                   className="btn btn-danger-ghost btn-sm"
                                   disabled={busyOrderId === order.id}
-                                  onClick={() => handleCancelClick(order)}
+                                  onClick={() => openCancelModal(order, 'cancel')}
                                 >
                                   {busyOrderId === order.id ? t('cancellingBtn') : t('cancelOrderBtn')}
                                 </button>
@@ -795,6 +925,104 @@ export default function OrdersView({
           </>
         )}
       </div>
+
+      {cancelModalOrder && (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancelOrderModalTitle"
+        >
+          <div className="modal-dialog modal-sm">
+            <div className="modal-header">
+              <div>
+                <h3 id="cancelOrderModalTitle" className="modal-title">
+                  {cancelModalMode === 'edit'
+                    ? t('cancelModalEditTitle', { code: cancelModalOrder.order_code })
+                    : t('cancelModalTitle', { code: cancelModalOrder.order_code })}
+                </h3>
+                <p className="modal-subtitle">{t('cancelModalSub')}</p>
+              </div>
+              <button
+                type="button"
+                className="icon-btn modal-close"
+                aria-label="Close"
+                onClick={closeCancelModal}
+              >
+                &times;
+              </button>
+            </div>
+
+            <form className="modal-body" noValidate onSubmit={handleConfirmCancelSubmit}>
+              {cancelReasonErr && (
+                <div className="auth-error" role="alert">
+                  {cancelReasonErr}
+                </div>
+              )}
+
+              <div className="form-group">
+                <span className="form-label">{t('cancelQuickSelectLabel')}</span>
+                <div className="cancel-reason-chips">
+                  {CANCEL_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`cancel-reason-chip ${cancelReasonText.trim() === preset ? 'active' : ''}`}
+                      onClick={() => {
+                        setCancelReasonText(preset);
+                        setCancelReasonErr('');
+                      }}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="cancelReasonTextarea">
+                  {t('cancelReasonFieldLabel')} <span className="req">*</span>
+                </label>
+                <textarea
+                  id="cancelReasonTextarea"
+                  className="form-input form-textarea"
+                  rows="3"
+                  placeholder={t('cancelReasonPh')}
+                  value={cancelReasonText}
+                  onChange={(e) => {
+                    setCancelReasonText(e.target.value);
+                    if (cancelReasonErr) setCancelReasonErr('');
+                  }}
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={busyOrderId === cancelModalOrder.id}
+                  onClick={closeCancelModal}
+                >
+                  {t('keepOrderBtn')}
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  disabled={busyOrderId === cancelModalOrder.id}
+                >
+                  {busyOrderId === cancelModalOrder.id
+                    ? t('cancellingBtn')
+                    : cancelModalMode === 'edit'
+                      ? t('saveReasonBtn')
+                      : t('confirmCancelBtn')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

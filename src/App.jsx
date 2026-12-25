@@ -573,30 +573,65 @@ export default function App() {
     }
   };
 
-  const handleCancelOrder = async (orderId, orderCode) => {
+  const handleCancelOrder = async (orderId, orderCode, cancelReason = '') => {
     if (!user) return;
-    let query = supabase.from('orders').update({ status: 'cancelled' }).eq('id', orderId);
+    const cleanReason = String(cancelReason || '').trim();
+    const cancelledBy = isAdmin ? 'admin' : 'customer';
+    let query = supabase
+      .from('orders')
+      .update({
+        status: 'cancelled',
+        cancel_reason: cleanReason,
+        cancelled_by: cancelledBy
+      })
+      .eq('id', orderId);
     if (!isAdmin) {
       query = query.eq('user_id', user.id);
     }
     const { error } = await query;
 
     if (error) {
-      showToast(`Không thể hủy đơn: ${error.message}`, 'accent');
+      showToast(
+        isEn ? `Could not cancel order: ${error.message}` : `Không thể hủy đơn: ${error.message}`,
+        'accent'
+      );
       return;
     }
 
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o))
+      prev.map((o) =>
+        o.id === orderId
+          ? { ...o, status: 'cancelled', cancel_reason: cleanReason, cancelled_by: cancelledBy }
+          : o
+      )
     );
     showToast(isEn ? `Cancelled Order #${orderCode}.` : `Đã hủy Đơn #${orderCode}.`, 'accent');
   };
 
-  const handleAdminUpdateOrderStatus = async (orderId, orderCode, nextStatus, statusLabel) => {
+  const handleAdminUpdateOrderStatus = async (
+    orderId,
+    orderCode,
+    nextStatus,
+    statusLabel,
+    cancelReason = ''
+  ) => {
     if (!requireAuthForAdmin('duyệt trạng thái đơn hàng')) return;
+    const updatePayload =
+      nextStatus === 'cancelled'
+        ? {
+            status: 'cancelled',
+            cancel_reason: String(cancelReason || '').trim(),
+            cancelled_by: 'admin'
+          }
+        : {
+            status: nextStatus,
+            cancel_reason: '',
+            cancelled_by: ''
+          };
+
     const { error } = await supabase
       .from('orders')
-      .update({ status: nextStatus })
+      .update(updatePayload)
       .eq('id', orderId);
 
     if (error) {
@@ -608,7 +643,7 @@ export default function App() {
     }
 
     setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+      prev.map((o) => (o.id === orderId ? { ...o, ...updatePayload } : o))
     );
     showToast(
       isEn

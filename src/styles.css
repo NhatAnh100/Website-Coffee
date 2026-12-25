@@ -1284,13 +1284,13 @@ img {
 }
 
 .order-status-pill.status-pending {
-  background: #FFF3E0;
-  color: #C46334;
+  background: #FFEDD5;
+  color: #C2410C;
 }
 
 .order-status-pill.status-preparing {
-  background: #E6F2FF;
-  color: #1D62B5;
+  background: #F3E8FF;
+  color: #7E22CE;
 }
 
 .order-status-pill.status-delivering {
@@ -1299,13 +1299,176 @@ img {
 }
 
 .order-status-pill.status-completed {
-  background: #EAF7EE;
-  color: #1F6B43;
+  background: #D1FAE5;
+  color: #047857;
 }
 
 .order-status-pill.status-cancelled {
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+/* Order live status & cancellation reason banner */
+.order-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.order-status-banner-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  flex-shrink: 0;
+}
+
+.order-status-banner-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.order-status-banner-text {
+  font-weight: 600;
+}
+
+.order-status-banner.status-pending {
+  background: #FFF9F2;
+  color: #9A3412;
+  border-bottom-color: rgba(234, 88, 12, 0.16);
+}
+
+.order-status-banner.status-pending .order-status-banner-icon {
+  background: rgba(234, 88, 12, 0.14);
+}
+
+.order-status-banner.status-preparing {
+  background: #FAF5FF;
+  color: #6B21A8;
+  border-bottom-color: rgba(147, 51, 234, 0.16);
+}
+
+.order-status-banner.status-preparing .order-status-banner-icon {
+  background: rgba(147, 51, 234, 0.14);
+}
+
+.order-status-banner.status-completed {
+  background: #F0FDF7;
+  color: #065F46;
+  border-bottom-color: rgba(5, 150, 105, 0.16);
+}
+
+.order-status-banner.status-completed .order-status-banner-icon {
+  background: rgba(5, 150, 105, 0.14);
+}
+
+.order-status-banner.status-cancelled {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-bottom-color: rgba(220, 38, 38, 0.18);
+  align-items: flex-start;
+}
+
+.order-status-banner.status-cancelled .order-status-banner-icon {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+.order-cancel-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.order-cancelled-by-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.12);
+  color: #B91C1C;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.order-cancel-reason-line {
+  margin-top: 3px;
+  font-size: 0.84rem;
+  color: #7F1D1D;
+}
+
+.order-cancel-reason-label {
+  font-weight: 700;
+}
+
+.order-edit-reason-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(220, 38, 38, 0.32);
+  background: #FFFFFF;
+  color: #B91C1C;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.order-edit-reason-btn:hover {
+  background: #FEE2E2;
+  border-color: #DC2626;
+}
+
+/* Cancel Reason Modal quick-select chips */
+.cancel-reason-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.cancel-reason-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.cancel-reason-chip:hover {
+  border-color: #DC2626;
+  color: #991B1B;
+  background: #FEF2F2;
+}
+
+.cancel-reason-chip.active {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+
+.btn-danger {
+  background: #DC2626;
+  color: #FFFFFF;
+  border: 1px solid #DC2626;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #B91C1C;
+  border-color: #B91C1C;
 }
 
 .order-time-text {
@@ -5041,6 +5204,11 @@ img {
   .order-card-head,
   .order-card-footer {
     padding: 12px 14px;
+  }
+
+  .order-status-banner {
+    padding: 10px 14px;
+    flex-wrap: wrap;
   }
 
   .order-card-total {
